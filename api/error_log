@@ -1,0 +1,65 @@
+[13-Dec-2026 14:07:38 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/bootstrap.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:07:38 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/bootstrap.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/api.php:2
+Stack trace:
+#0 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:08:13 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/bootstrap.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:08:13 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/bootstrap.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/api.php:2
+Stack trace:
+#0 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:08:18 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/bootstrap.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:08:18 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/bootstrap.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/api.php:2
+Stack trace:
+#0 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:09:03 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/bootstrap.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:09:03 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/bootstrap.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/api.php:2
+Stack trace:
+#0 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:09:41 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/bootstrap.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:09:41 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/bootstrap.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/api.php:2
+Stack trace:
+#0 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:10:32 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/bootstrap.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:10:32 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/bootstrap.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/api.php:2
+Stack trace:
+#0 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:10:36 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/bootstrap.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:10:36 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/bootstrap.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/api.php:2
+Stack trace:
+#0 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/api.php on line 2
+[13-Dec-2026 14:10:59 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/helpers.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 33
+[13-Dec-2026 14:10:59 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/helpers.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/bootstrap.php:33
+Stack trace:
+#0 /home/pandawad/bos-programer.cv/api/api.php(2): require_once()
+#1 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 33
+[13-Dec-2026 14:11:01 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/helpers.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 33
+[13-Dec-2026 14:11:01 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/helpers.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/bootstrap.php:33
+Stack trace:
+#0 /home/pandawad/bos-programer.cv/api/api.php(2): require_once()
+#1 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 33
+[13-Dec-2026 14:13:41 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/security.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 34
+[13-Dec-2026 14:13:41 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/security.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/bootstrap.php:34
+Stack trace:
+#0 /home/pandawad/bos-programer.cv/api/api.php(31): require_once()
+#1 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 34
+[13-Dec-2026 14:16:38 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/github-client.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 35
+[13-Dec-2026 14:16:38 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/github-client.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/bootstrap.php:35
+Stack trace:
+#0 /home/pandawad/bos-programer.cv/api/api.php(31): require_once()
+#1 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 35
+[13-Dec-2026 14:16:38 UTC] PHP Warning:  require_once(/home/pandawad/bos-programer.cv/api/github-client.php): Failed to open stream: No such file or directory in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 35
+[13-Dec-2026 14:16:38 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/pandawad/bos-programer.cv/api/github-client.php' (include_path='.:/opt/alt/php81/usr/share/pear:/opt/alt/php81/usr/share/php:/usr/share/pear:/usr/share/php') in /home/pandawad/bos-programer.cv/api/bootstrap.php:35
+Stack trace:
+#0 /home/pandawad/bos-programer.cv/api/api.php(31): require_once()
+#1 {main}
+  thrown in /home/pandawad/bos-programer.cv/api/bootstrap.php on line 35
