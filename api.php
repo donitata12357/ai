@@ -598,10 +598,13 @@ if ($action === 'run_scheduler') {
 if ($action === 'dashboard_data') {
     $mk = api_connect_router();
     $customers = $mk->pullAllRouterUsers();
-    $logs = $mk->pullRecentLogs(15);
     $error = $mk->getLastError();
+    if ($error !== '') {
+        $mk->disconnect();
+        api_response('error', ['message' => $error], 502);
+    }
+    $logs = $mk->pullRecentLogs(15);
     $mk->disconnect();
-    if ($error !== '') api_response('error', ['message' => $error], 502);
     $active = 0;
     $isolir = 0;
     $income = 0;

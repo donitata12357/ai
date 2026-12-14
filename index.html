@@ -154,6 +154,7 @@
 
       <!-- ================= TAB 1: DASHBOARD EKSEKUTIF & MONITORING ================= -->
       <div id="tabDashboard" class="space-y-4">
+        <div id="dashboardDataNotice" class="hidden rounded-xl border px-3 py-2.5 text-xs leading-relaxed" role="status" aria-live="polite"></div>
         <!-- 4 Statistik Ringkas Utama -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
           <div class="bg-slate-800 border border-slate-700 p-3.5 sm:p-4 rounded-2xl shadow-sm">
@@ -1630,15 +1631,37 @@
         try {
             const res = await fetch('api.php?action=dashboard_data');
             const resJson = await res.json();
-            if (resJson.status === 'success') {
-                globalData = resJson.data;
-                renderDashboard();
+            if (!res.ok || resJson.status !== 'success') {
+                throw new Error(resJson.message || 'Gagal membaca data pelanggan dari router.');
             }
+            globalData = resJson.data || {};
+            renderDashboard();
+            const count = Number(globalData.total_user || 0);
+            setDashboardDataNotice(count === 0
+                ? 'Sinkronisasi berhasil, tetapi tidak ada akun pelanggan yang ditemukan pada router ini. Pastikan router yang dipilih benar dan akun tersedia di PPP Secret, Hotspot User, atau daftar pelanggan yang dikelola aplikasi.'
+                : '');
         } catch (e) {
+            setDashboardDataNotice(e.message || 'Gagal memuat data pelanggan dari router.', true);
             if (!silent) console.error('Gagal mengambil data router', e);
         } finally {
             isRefreshing = false;
         }
+    }
+
+    function setDashboardDataNotice(message, isError = false) {
+        const notice = document.getElementById('dashboardDataNotice');
+        if (!notice) return;
+        if (!message) {
+            notice.classList.add('hidden');
+            notice.textContent = '';
+            return;
+        }
+        notice.className = `rounded-xl border px-3 py-2.5 text-xs leading-relaxed ${
+            isError
+                ? 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+                : 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+        }`;
+        notice.textContent = message;
     }
 
     function renderDashboard() {

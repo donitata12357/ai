@@ -275,6 +275,15 @@ class MikrotikAPI {
         return $results;
     }
 
+    private function queryCustomerRows($command, $params = []) {
+        $rows = $this->queryPrint($command, $params);
+        if ($this->lastError !== '') {
+            $this->lastError = 'Gagal membaca ' . $command . ': ' . $this->lastError;
+            return false;
+        }
+        return $rows;
+    }
+
     public function findId($command, ...$queries) {
         $this->write($command . '/print');
         $validQueries = array_values(array_filter($queries, function($q) {
@@ -387,7 +396,8 @@ class MikrotikAPI {
         $isolirProfile = defined('PPP_ISOLIR_PROFILE') ? PPP_ISOLIR_PROFILE : 'ISOLIR';
 
         // 1. Tarik Peta Simple Queue
-        $queues = $this->queryPrint('/queue/simple/print');
+        $queues = $this->queryCustomerRows('/queue/simple/print');
+        if ($queues === false) return [];
         $queueMap = [];
         foreach ($queues as $q) {
             $qName   = $q['name'] ?? '';
@@ -401,10 +411,13 @@ class MikrotikAPI {
 
         // 2. Tarik Data PPPoE Secrets
         $pppProfileRates = [];
-        foreach ($this->queryPrint('/ppp/profile/print') as $profile) {
+        $pppProfiles = $this->queryCustomerRows('/ppp/profile/print');
+        if ($pppProfiles === false) return [];
+        foreach ($pppProfiles as $profile) {
             $pppProfileRates[$profile['name'] ?? ''] = $profile['rate-limit'] ?? '';
         }
-        $secrets = $this->queryPrint('/ppp/secret/print');
+        $secrets = $this->queryCustomerRows('/ppp/secret/print');
+        if ($secrets === false) return [];
         foreach ($secrets as $s) {
             $uName = $s['name'] ?? '';
             if (empty($uName)) continue;
@@ -448,10 +461,13 @@ class MikrotikAPI {
 
         // 3. Tarik Data Hotspot Users
         $hotspotProfileRates = [];
-        foreach ($this->queryPrint('/ip/hotspot/user/profile/print') as $profile) {
+        $hotspotProfiles = $this->queryCustomerRows('/ip/hotspot/user/profile/print');
+        if ($hotspotProfiles === false) return [];
+        foreach ($hotspotProfiles as $profile) {
             $hotspotProfileRates[$profile['name'] ?? ''] = $profile['rate-limit'] ?? '';
         }
-        $hotspots = $this->queryPrint('/ip/hotspot/user/print');
+        $hotspots = $this->queryCustomerRows('/ip/hotspot/user/print');
+        if ($hotspots === false) return [];
         foreach ($hotspots as $h) {
             $uName = $h['name'] ?? '';
             if (empty($uName) || $uName === 'default-trial') continue;
@@ -490,7 +506,8 @@ class MikrotikAPI {
         }
 
         // 4. Tarik Hotspot IP-Binding
-        $bindings = $this->queryPrint('/ip/hotspot/ip-binding/print');
+        $bindings = $this->queryCustomerRows('/ip/hotspot/ip-binding/print');
+        if ($bindings === false) return [];
         foreach ($bindings as $b) {
             $mac = $b['mac-address'] ?? '';
             if (empty($mac)) continue;
@@ -531,7 +548,8 @@ class MikrotikAPI {
         }
 
         // 5. Tarik Data Pelanggan Static IP
-        $isolirList = $this->queryPrint('/ip/firewall/address-list/print', ['?list=ISOLIR']);
+        $isolirList = $this->queryCustomerRows('/ip/firewall/address-list/print', ['?list=ISOLIR']);
+        if ($isolirList === false) return [];
         $isolirIpMap = [];
         foreach ($isolirList as $il) {
             $adr = explode('/', $il['address'] ?? '')[0];
