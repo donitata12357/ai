@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="id">
+
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Billing & Kontrol RTRW-Net</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+    @media (max-width: 768px) {
+      html { font-size: 11.5px; }
+      .compact-mobile { font-size: 0.82rem !important; }
+      .compact-p { padding: 0.5rem !important; }
+      .compact-text { font-size: 10px !important; }
+      .mobile-scale { transform-origin: top center; }
+    }
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      header, nav, main { display: none !important; }
+      #modalPrint {
+        position: static !important;
+        background: transparent !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      #modalPrint > div {
+        border: none !important;
+        background: transparent !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      #printContainer {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+    }
+    </style>
+  </head>
+
+  <body class="bg-slate-900 text-slate-100 min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-800/90 backdrop-blur border-b border-slate-700 sticky top-0 z-30 px-4 py-3">
+      <div class="max-w-6xl mx-auto flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div
+            class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/20">
+            <i class="fa-solid fa-network-wired"></i>
+          </div>
+          <div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2">
+                <h1 class="text-xs sm:text-sm font-bold tracking-tight truncate">RTRW Billing System</h1>
+                <div class="flex items-center gap-1.5">
+                  <span id="activeRouterBadge" class="bg-slate-900 border border-slate-700 text-amber-400 font-bold font-mono text-[10px] sm:text-[11px] rounded-lg px-2 py-1 shadow-inner truncate max-w-[130px] sm:max-w-none">CHR: 127.0.0.1</span>
+                  <button onclick="logoutRouter()" title="Keluar / Ganti Router"
+                    class="bg-rose-500/20 hover:bg-rose-600 border border-rose-500/30 text-rose-300 hover:text-white text-[10px] font-bold px-2 py-1 rounded-lg transition"><i class="fa-solid fa-power-off"></i></button>
+                </div>
+              </div>
+              <div id="routerIndicator"
+                class="text-[9px] sm:text-[10px] text-slate-400 flex items-center gap-1 font-mono mt-0.5 truncate">
+                <span class="w-2 h-2 rounded-full bg-slate-500 animate-pulse"></span> Mengecek Router...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Time & Desktop Tab Buttons -->
+        <div class="flex items-center gap-3">
+          <div
+            class="hidden lg:flex items-center gap-2 bg-slate-900 border border-slate-700/80 px-3 py-1 rounded-xl text-xs font-mono">
+            <i class="fa-regular fa-clock text-amber-400"></i>
+            <span id="hdrLiveClock" class="text-white font-bold">--:--:-- WIB</span>
+            <span id="hdrLiveDate" class="text-slate-400 text-[10px]">--/--/----</span>
+          </div>
+          <div class="hidden md:flex bg-slate-900 p-1 rounded-xl border border-slate-700 text-xs">
+            <button onclick="switchTab('dashboard')" id="tabBtnDashboard"
+              class="px-3 py-1.5 rounded-lg font-semibold bg-blue-600 text-white transition">
+              <i class="fa-solid fa-chart-pie mr-1"></i> Dashboard
+            </button>
+            <button onclick="switchTab('pelanggan')" id="tabBtnPelanggan"
+              class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition">
+              <i class="fa-solid fa-users mr-1"></i> Pelanggan
+            </button>
+            <button onclick="switchTab('voucher')" id="tabBtnVoucher"
+              class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition">
+              <i class="fa-solid fa-ticket mr-1"></i> Voucher
+            </button>
+            <button onclick="switchTab('transaksi')" id="tabBtnTx"
+              class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition">
+              <i class="fa-solid fa-receipt mr-1"></i> Tagihan
+            </button>
+            <button onclick="switchTab('portal')" id="tabBtnPortal"
+              class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition">
+              <i class="fa-solid fa-user-check mr-1"></i> Portal
+            </button>
+            <button onclick="switchTab('pengaturan')" id="tabBtnPengaturan"
+              class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition">
+              <i class="fa-solid fa-sliders mr-1"></i> Pengaturan
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MODAL GATEKEEPER LOGIN MIKROTIK MINIMALIS -->
+    <div id="loginGatekeeper"
+      class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+        <div class="text-center space-y-1">
+          <div
+            class="w-12 h-12 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl flex items-center justify-center mx-auto text-white text-xl shadow-lg shadow-blue-500/30 mb-2">
+            <i class="fa-solid fa-router"></i>
+          </div>
+          <h2 class="text-base font-extrabold text-white">Login MikroTik Router</h2>
+          <p class="text-xs text-slate-400">Hubungkan langsung ke RouterOS CHR / Fisik</p>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Host / IP Router</label>
+            <input type="text" id="loginHost" value="127.0.0.1" placeholder="Contoh: 127.0.0.1 atau http://127.0.0.1:8888/"
+              class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white font-mono text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+            <span class="text-[10px] text-slate-500 block mt-1">Bebas copas format URL web, port API default otomatis 8728</span>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Username Router</label>
+            <input type="text" id="loginUser" value="admin" placeholder="admin"
+              class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white font-mono text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Password Router</label>
+            <input type="password" id="loginPass" placeholder="Kosongkan jika tanpa password"
+              onkeydown="if(event.key==='Enter') submitLoginRouter()"
+              class="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-white font-mono text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+          </div>
+        </div>
+
+        <button onclick="submitLoginRouter()" id="btnLoginSubmit"
+          class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-plug"></i> Sambungkan ke Router
+        </button>
+      </div>
+    </div>
+
+    <main class="max-w-6xl mx-auto p-3 sm:p-4 pb-28 sm:pb-24">
+
+      <!-- ================= TAB 1: DASHBOARD EKSEKUTIF & MONITORING ================= -->
+      <div id="tabDashboard" class="space-y-4">
+        <!-- 4 Statistik Ringkas Utama -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+          <div class="bg-slate-800 border border-slate-700 p-3.5 sm:p-4 rounded-2xl shadow-sm">
+            <span class="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400 tracking-wider flex items-center gap-1">
+              <i class="fa-solid fa-users text-blue-400"></i> Total Pelanggan
+            </span>
+            <p id="stTotal" class="text-xl sm:text-2xl font-extrabold text-blue-400 mt-1">0</p>
+          </div>
+          <div class="bg-slate-800 border border-slate-700 p-3.5 sm:p-4 rounded-2xl shadow-sm">
+            <span class="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400 tracking-wider flex items-center gap-1">
+              <i class="fa-solid fa-circle-check text-emerald-400"></i> Internet Aktif
+            </span>
+            <p id="stAktif" class="text-xl sm:text-2xl font-extrabold text-emerald-400 mt-1">0</p>
+          </div>
+          <div class="bg-slate-800 border border-slate-700 p-3.5 sm:p-4 rounded-2xl shadow-sm">
+            <span class="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400 tracking-wider flex items-center gap-1">
+              <i class="fa-solid fa-ban text-rose-400"></i> Terisolir
+            </span>
+            <p id="stIsolir" class="text-xl sm:text-2xl font-extrabold text-rose-400 mt-1">0</p>
+          </div>
+          <div class="bg-slate-800 border border-slate-700 p-3.5 sm:p-4 rounded-2xl shadow-sm">
+            <span class="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400 tracking-wider flex items-center gap-1">
+              <i class="fa-solid fa-wallet text-amber-400"></i> Pendapatan
+            </span>
+            <p id="stUang" class="text-base sm:text-2xl font-extrabold text-amber-400 mt-1 truncate">Rp 0</p>
+          </div>
+        </div>
+
+        <!-- Panel Distribusi Layanan & Aksi Cepat -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <!-- Kartu Distribusi Layanan -->
+          <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 md:col-span-2 space-y-3 shadow-sm">
+            <div class="flex justify-between items-center">
+              <h3 class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-network-wired text-indigo-400"></i> Distribusi Layanan Jaringan
+              </h3>
+              <button onclick="switchTab('pelanggan')" class="text-[11px] text-blue-400 hover:underline font-semibold">
+                Buka Pelanggan &rarr;
+              </button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="bg-slate-900/90 border border-indigo-500/20 p-2.5 rounded-xl text-center">
+                <span class="text-[10px] text-indigo-300 font-bold block">PPPoE Secret</span>
+                <span id="cntPPPOE_dash" class="text-lg font-extrabold text-white mt-0.5 block">0</span>
+              </div>
+              <div class="bg-slate-900/90 border border-amber-500/20 p-2.5 rounded-xl text-center">
+                <span class="text-[10px] text-amber-300 font-bold block">Hotspot User</span>
+                <span id="cntHOTSPOT_dash" class="text-lg font-extrabold text-white mt-0.5 block">0</span>
+              </div>
+              <div class="bg-slate-900/90 border border-cyan-500/20 p-2.5 rounded-xl text-center">
+                <span class="text-[10px] text-cyan-300 font-bold block">Static IP</span>
+                <span id="cntIP_ISOLIR_dash" class="text-lg font-extrabold text-white mt-0.5 block">0</span>
+              </div>
+              <div class="bg-slate-900/90 border border-purple-500/20 p-2.5 rounded-xl text-center">
+                <span class="text-[10px] text-purple-300 font-bold block">IP-Binding</span>
+                <span id="cntIP_BINDING_dash" class="text-lg font-extrabold text-white mt-0.5 block">0</span>
+              </div>
+            </div>
+            <!-- Tombol Cepat Server -->
+            <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-700/60">
+              <button onclick="tarikDataRouter()"
+                class="bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/40 text-indigo-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition shadow-sm">
+                <i class="fa-solid fa-cloud-arrow-down"></i> Sinkronisasi Live Router
+              </button>
+              <button onclick="jalankanScheduler()"
+                class="bg-amber-600/20 hover:bg-amber-600 border border-amber-500/40 text-amber-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition shadow-sm">
+                <i class="fa-solid fa-robot"></i> Jalankan Auto-Isolir
+              </button>
+            </div>
+          </div>
+
+          <!-- Kartu Monitoring Singkat Router -->
+          <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-sm flex flex-col justify-between">
+            <div>
+              <h3 class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-server text-emerald-400"></i> Router Terpilih
+              </h3>
+              <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-700 mt-2 space-y-1.5">
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-400">Host Router:</span>
+                  <span id="dashRouterId" class="font-mono font-bold text-amber-400">127.0.0.1</span>
+                </div>
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-400">Nama Router:</span>
+                  <span id="dashRouterName" class="font-semibold text-white truncate max-w-[150px]">Router Utama</span>
+                </div>
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-400">Mode Isolir:</span>
+                  <span class="font-mono text-cyan-300 font-bold">HYBRID & QUEUE</span>
+                </div>
+              </div>
+            </div>
+            <button onclick="bukaModalUser()"
+              class="w-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition">
+              <i class="fa-solid fa-user-plus"></i> Tambah Pelanggan Baru
+            </button>
+          </div>
+        </div>
+
+        <!-- Log Aktivitas Terkini (Monitoring Real-time) -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-sm">
+          <div class="flex justify-between items-center">
+            <h3 class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+              <i class="fa-solid fa-clock-rotate-left text-slate-400"></i> Log Aktivitas Jaringan Terakhir
+            </h3>
+            <button onclick="refreshData(false)"
+              class="text-xs text-slate-400 hover:text-white"><i class="fa-solid fa-arrows-rotate"></i></button>
+          </div>
+          <div id="dashLogs" class="space-y-1.5 max-h-56 overflow-y-auto no-scrollbar font-mono text-[11px]">
+            <div class="text-slate-500 text-center py-4">Memuat log sistem...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 2: MANAJEMEN PELANGGAN ================= -->
+      <div id="tabPelanggan" class="hidden space-y-4">
+        <!-- Header Pelanggan -->
+        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2.5 sm:gap-3 pt-1">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <span>Pusat Data Pelanggan RTRW-Net</span>
+              <span id="lblActiveRouterBadge" class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono px-2 py-0.5 rounded-full">CHR</span>
+            </h2>
+            <p class="text-[11px] sm:text-xs text-slate-400">Kelola akun, batas bandwidth, perpanjangan, dan status isolir</p>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button onclick="bukaModalUser()"
+              class="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition">
+              <i class="fa-solid fa-user-plus"></i> Tambah Pelanggan
+            </button>
+          </div>
+        </div>
+
+        <!-- Kolom Pencarian Cepat Pelanggan -->
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-500 text-xs"></i>
+          <input type="text" id="inpCariPelanggan" oninput="cariPelangganLive(this.value)"
+            placeholder="Ketik nama, username, remote IP, atau nomor WA pelanggan..."
+            class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 outline-none shadow-sm">
+        </div>
+
+        <!-- Filter Status & Layanan Pelanggan -->
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs no-scrollbar">
+            <span class="text-[10px] uppercase font-bold text-slate-400 shrink-0 mr-1">Status:</span>
+            <button onclick="filterStatus('ALL')" id="stAll"
+              class="px-2.5 py-1 rounded-lg font-bold bg-blue-600 text-white text-[11px] transition shadow-sm">Semua</button>
+            <button onclick="filterStatus('AKTIF')" id="stAktifBtn"
+              class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-400 border border-slate-700 text-[11px] hover:text-white transition">Aktif</button>
+            <button onclick="filterStatus('ISOLIR')" id="stIsolirBtn"
+              class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-400 border border-slate-700 text-[11px] hover:text-white transition">Isolir</button>
+            <button onclick="filterStatus('SETUP')" id="stSetupBtn"
+              class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-amber-400 border border-slate-700 text-[11px] hover:text-white transition flex items-center gap-1">
+              <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> Butuh Setup
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
+            <button onclick="filterLayanan('ALL')" id="fltrALL"
+              class="px-3 py-1 rounded-xl font-bold bg-indigo-600 text-white shadow-sm flex items-center gap-1.5 whitespace-nowrap transition">
+              <i class="fa-solid fa-layer-group text-[10px]"></i> Semua Layanan
+              <span id="cntALL" class="px-1.5 py-0.2 bg-indigo-800 text-[10px] rounded-full">0</span>
+            </button>
+            <button onclick="filterLayanan('PPPOE')" id="fltrPPPOE"
+              class="px-3 py-1 rounded-xl font-bold bg-slate-800 text-slate-300 hover:text-white border border-slate-700 flex items-center gap-1.5 whitespace-nowrap transition">
+              <i class="fa-solid fa-house-signal text-indigo-400 text-[10px]"></i> PPPoE
+              <span id="cntPPPOE" class="px-1.5 py-0.2 bg-slate-700 text-[10px] rounded-full text-indigo-300">0</span>
+            </button>
+            <button onclick="filterLayanan('HOTSPOT')" id="fltrHOTSPOT"
+              class="px-3 py-1 rounded-xl font-bold bg-slate-800 text-slate-300 hover:text-white border border-slate-700 flex items-center gap-1.5 whitespace-nowrap transition">
+              <i class="fa-solid fa-wifi text-amber-400 text-[10px]"></i> Hotspot
+              <span id="cntHOTSPOT" class="px-1.5 py-0.2 bg-slate-700 text-[10px] rounded-full text-amber-300">0</span>
+            </button>
+            <button onclick="filterLayanan('IP_ISOLIR')" id="fltrIP_ISOLIR"
+              class="px-3 py-1 rounded-xl font-bold bg-slate-800 text-slate-300 hover:text-white border border-slate-700 flex items-center gap-1.5 whitespace-nowrap transition">
+              <i class="fa-solid fa-network-wired text-cyan-400 text-[10px]"></i> Static IP
+              <span id="cntIP_ISOLIR" class="px-1.5 py-0.2 bg-slate-700 text-[10px] rounded-full text-cyan-300">0</span>
+            </button>
+            <button onclick="filterLayanan('IP_BINDING')" id="fltrIP_BINDING"
+              class="px-3 py-1 rounded-xl font-bold bg-slate-800 text-slate-300 hover:text-white border border-slate-700 flex items-center gap-1.5 whitespace-nowrap transition">
+              <i class="fa-solid fa-shield-halved text-purple-400 text-[10px]"></i> IP-Binding
+              <span id="cntIP_BINDING" class="px-1.5 py-0.2 bg-slate-700 text-[10px] rounded-full text-purple-300">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Data Pelanggan: Card Mobile & Tabel Desktop -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-sm">
+          <!-- Kartu Khusus Layar HP / Mobile (< 768px) -->
+          <div id="cardsPelangganMobile" class="md:hidden p-3 space-y-3">
+            <div class="p-6 text-center text-slate-500 text-xs">Memuat data pelanggan mobile...</div>
+          </div>
+          <!-- Tabel Khusus Layar Desktop (>= 768px) -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900/80 text-slate-400 uppercase text-[10px] border-b border-slate-700">
+                <tr>
+                  <th class="p-3.5">Pelanggan</th>
+                  <th class="p-3.5">Username / IP</th>
+                  <th class="p-3.5">Paket & Tarif</th>
+                  <th class="p-3.5">Jatuh Tempo</th>
+                  <th class="p-3.5">Status</th>
+                  <th class="p-3.5 text-center">Aksi Kontrol</th>
+                </tr>
+              </thead>
+              <tbody id="tbPelanggan" class="divide-y divide-slate-700/60">
+                <tr>
+                  <td colspan="6" class="p-8 text-center text-slate-500">Memuat data pelanggan...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- Bar Navigasi Pagination Ringan (Scale 500+ User) -->
+          <div id="paginationPelanggan"
+            class="flex flex-col sm:flex-row items-center justify-between gap-2 p-3 bg-slate-900/80 border-t border-slate-700/80 text-xs text-slate-400">
+            <span id="pageInfo" class="font-mono text-[11px]">Memuat data...</span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="gantiHalaman(-1)" id="btnPrevPage"
+                class="px-3 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-white font-bold transition disabled:opacity-30 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-chevron-left mr-1"></i> Prev
+              </button>
+              <span id="pageNumberBadge" class="px-2.5 py-1 bg-blue-600/30 text-blue-300 border border-blue-500/40 font-mono font-bold rounded-lg text-[11px]">1 / 1</span>
+              <button onclick="gantiHalaman(1)" id="btnNextPage"
+                class="px-3 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-white font-bold transition disabled:opacity-30 disabled:cursor-not-allowed">
+                Next <i class="fa-solid fa-chevron-right ml-1"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 3: TRANSAKSI & KONFIRMASI ================= -->
+      <div id="tabTransaksi" class="hidden space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Daftar Tagihan & Konfirmasi</h2>
+            <p class="text-xs text-slate-400">Paginasi tagihan terfilter per bulan dan verifikasi pembayaran</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5">
+              <i class="fa-regular fa-calendar text-blue-400 text-xs"></i>
+              <select id="selBulanTagihan" onchange="gantiBulanTagihan()"
+                class="bg-transparent text-white font-bold text-xs outline-none cursor-pointer">
+                <option value="ALL">Semua Bulan</option>
+                <option value="01">Januari</option>
+                <option value="02">Februari</option>
+                <option value="03">Maret</option>
+                <option value="04">April</option>
+                <option value="05">Mei</option>
+                <option value="06">Juni</option>
+                <option value="07">Juli</option>
+                <option value="08">Agustus</option>
+                <option value="09">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12">Desember</option>
+              </select>
+              <select id="selTahunTagihan" onchange="gantiBulanTagihan()"
+                class="bg-transparent text-white font-bold text-xs outline-none cursor-pointer">
+                <option value="2025">2025</option>
+                <option value="2026" selected>2026</option>
+                <option value="2027">2027</option>
+              </select>
+            </div>
+            <button onclick="refreshData(false)"
+              class="bg-slate-800 border border-slate-700 text-slate-300 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-700 transition">
+              <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-sm">
+          <!-- Kartu Transaksi Khusus Layar HP -->
+          <div id="cardsTransaksiMobile" class="md:hidden p-3 space-y-3">
+            <div class="p-6 text-center text-slate-500 text-xs">Memuat transaksi...</div>
+          </div>
+          <!-- Tabel Transaksi Desktop -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900/80 text-slate-400 uppercase text-[10px] border-b border-slate-700">
+                <tr>
+                  <th class="p-3.5">Invoice ID</th>
+                  <th class="p-3.5">Username</th>
+                  <th class="p-3.5">Nominal</th>
+                  <th class="p-3.5">Tanggal</th>
+                  <th class="p-3.5">Status Tagihan</th>
+                  <th class="p-3.5 text-center">Aksi Verifikasi</th>
+                </tr>
+              </thead>
+              <tbody id="tbTransaksi" class="divide-y divide-slate-700/60">
+                <tr>
+                  <td colspan="6" class="p-8 text-center text-slate-500">Memuat transaksi...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 4: PORTAL MANDIRI PELANGGAN ================= -->
+      <div id="tabPortal" class="hidden max-w-md mx-auto pt-4 space-y-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl">
+          <div class="text-center mb-6">
+            <div
+              class="w-12 h-12 bg-blue-500/20 text-blue-400 rounded-2xl flex items-center justify-center mx-auto mb-2 text-xl font-bold">
+              <i class="fa-solid fa-receipt"></i>
+            </div>
+            <h2 class="text-lg font-bold text-white">Portal Pembayaran Mandiri</h2>
+            <p class="text-xs text-slate-400">Cek status paket internet & bayar tagihan Anda</p>
+          </div>
+
+          <div class="flex gap-2 mb-4">
+            <input type="text" id="inpCari" placeholder="Ketik ID / Username / WhatsApp"
+              onkeydown="if(event.key==='Enter') cariTagihanClient()"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <button onclick="cariTagihanClient()"
+              class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition">
+              Cari
+            </button>
+          </div>
+
+          <!-- Hasil Invoice Pelanggan -->
+          <div id="cardInvoice" class="hidden bg-slate-900 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">Nama Pelanggan</span>
+              <span id="clNama" class="font-bold text-white">-</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">Paket Internet</span>
+              <span id="clPaket" class="font-semibold text-slate-200">-</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">Jatuh Tempo</span>
+              <span id="clTempo" class="font-mono text-amber-400 font-bold">-</span>
+            </div>
+            <div class="flex justify-between text-xs border-b border-slate-700 pb-2">
+              <span class="text-slate-400">Status Akses</span>
+              <span id="clStatus" class="font-bold px-2 py-0.5 rounded text-[10px]">-</span>
+            </div>
+            <div class="flex justify-between items-center pt-1">
+              <span class="text-xs text-slate-400">Total Tagihan</span>
+              <span id="clHarga" class="font-extrabold text-blue-400 text-base">-</span>
+            </div>
+
+            <!-- Tombol Konfirmasi Bayar Pelanggan -->
+            <button onclick="kirimKonfirmasiBayar()" id="btnBayarClient"
+              class="w-full mt-3 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-lg shadow-emerald-600/20">
+              <i class="fa-solid fa-paper-plane mr-1.5"></i> Konfirmasi Pembayaran
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 5: GENERATOR & MANAJEMEN VOUCHER ================= -->
+      <div id="tabVoucher" class="hidden space-y-4">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <span>Manajemen Voucher Hotspot</span>
+              <span id="lblVoucherRouterBadge" class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono px-2 py-0.5 rounded-full">CHR</span>
+            </h2>
+            <p class="text-xs text-slate-400">Cetak kupon voucher WiFi massal langsung sinkron ke MikroTik</p>
+          </div>
+          <button onclick="bukaModalVoucher()"
+            class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 shadow-lg shadow-amber-600/30 transition">
+            <i class="fa-solid fa-plus-circle"></i> Generate Voucher
+          </button>
+        </div>
+
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-sm">
+          <!-- Kartu Riwayat Voucher Khusus Mobile -->
+          <div id="cardsVoucherMobile" class="md:hidden p-3 space-y-3">
+            <div class="p-6 text-center text-slate-500 text-xs">Belum ada riwayat batch voucher dibuat.</div>
+          </div>
+          <!-- Tabel Voucher Khusus Desktop -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900/80 text-slate-400 uppercase text-[10px] border-b border-slate-700">
+                <tr>
+                  <th class="p-3.5">Batch ID & Waktu</th>
+                  <th class="p-3.5">Profil & Limit</th>
+                  <th class="p-3.5">Tarif / Voucher</th>
+                  <th class="p-3.5 text-center">Jumlah</th>
+                  <th class="p-3.5 text-center">Aksi Cetak</th>
+                </tr>
+              </thead>
+              <tbody id="tbVoucherBatch" class="divide-y divide-slate-700/60">
+                <tr>
+                  <td colspan="5" class="p-8 text-center text-slate-500">Belum ada riwayat batch voucher dibuat.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 6: PENGATURAN SISTEM ================= -->
+      <div id="tabPengaturan" class="hidden space-y-4">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-sliders text-blue-400"></i> Pengaturan Billing & Sistem MikroTik
+            </h2>
+            <p class="text-xs text-slate-400">Konfigurasi mode isolir, jam dinamis WIB, dan generator preset halaman</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Kartu 1: Mode Isolir & Firewall -->
+          <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-sm">
+            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+              <i class="fa-solid fa-shield-halved text-rose-400"></i> Konfigurasi Sistem Isolir
+            </h3>
+            <p class="text-[11px] text-slate-400">Pilih tindakan router ketika pelanggan dinonaktifkan/menunggak.</p>
+            <div class="space-y-2 text-xs">
+              <div>
+                <label class="block text-slate-300 mb-1 font-semibold">Metode Penanganan Isolir:</label>
+                <select id="cfgIsolirMode"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-bold outline-none">
+                  <option value="DROP">1. Putus Total (Firewall Filter DROP Traffic)</option>
+                  <option value="PROXY">2. Web Landing Notifikasi (NAT Redirect ke Port Proxy)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-slate-400 mb-1">Port Web Proxy</label>
+                  <input type="number" id="cfgProxyPort" value="8080"
+                    class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-white font-mono">
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Port HTTP Target</label>
+                  <input type="number" id="cfgHttpPort" value="80"
+                    class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-white font-mono">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kartu 2: Pengaturan Jam Sistem (WIB) -->
+          <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-sm">
+            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+              <i class="fa-regular fa-clock text-amber-400"></i> Jam & Waktu Sistem (WIB)
+            </h3>
+            <p class="text-[11px] text-slate-400">Sinkronisasi jam penagihan & auto-isolir ke Waktu Indonesia Barat.</p>
+            <div class="space-y-2 text-xs">
+              <div>
+                <label class="block text-slate-300 mb-1 font-semibold">Mode Jam:</label>
+                <select id="cfgTimeMode" onchange="toggleManualTimeBox()"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-bold outline-none">
+                  <option value="auto">Otomatis (Sinkron NTP Server / WIB Realtime)</option>
+                  <option value="manual">Manual Setelan Offset (Jam / Menit)</option>
+                </select>
+              </div>
+              <div id="wrapManualTime" class="hidden">
+                <label class="block text-slate-400 mb-1">Offset Selisih Waktu (Detik, misal +3600 untuk 1 jam)</label>
+                <input type="number" id="cfgTimeOffset" value="0"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-white font-mono">
+              </div>
+              <div
+                class="bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/80 text-[11px] flex justify-between items-center font-mono">
+                <span class="text-slate-400">Waktu Terdeteksi:</span>
+                <span id="cfgPreviewTime" class="text-emerald-400 font-bold">Memuat...</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kartu 3: Monitoring dan Kendali Jaringan -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-sm">
+          <div class="flex justify-between items-center gap-2">
+            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+              <i class="fa-solid fa-network-wired text-cyan-400"></i> Monitoring Jaringan
+            </h3>
+            <button onclick="loadNetworkHealth()" class="text-xs text-cyan-300 hover:text-white">
+              <i class="fa-solid fa-arrows-rotate"></i> Muat Ulang
+            </button>
+          </div>
+          <div id="networkHealthSummary" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs"></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3">
+              <div class="text-xs font-bold text-white mb-2">Interface & Status</div>
+              <div id="networkInterfaces" class="space-y-1 max-h-48 overflow-auto text-[11px]"></div>
+            </div>
+            <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3">
+              <div class="text-xs font-bold text-white mb-2">Sesi Aktif</div>
+              <div id="networkActive" class="space-y-1 max-h-48 overflow-auto text-[11px]"></div>
+            </div>
+          </div>
+          <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3">
+            <div class="text-xs font-bold text-white mb-2">DHCP Lease</div>
+            <div id="networkLeases" class="max-h-48 overflow-auto text-[11px]"></div>
+          </div>
+        </div>
+
+        <!-- Kartu 4: Generator Preset Halaman Isolir & Voucher -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-sm">
+          <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> Generator Preset Template Halaman
+          </h3>
+          <p class="text-[11px] text-slate-400">Hasilkan preset template instan jika router belum memiliki landing page isolir
+            atau template voucher.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="bukaPresetModal('proxy')"
+              class="bg-rose-600/20 hover:bg-rose-600 border border-rose-500/30 text-rose-300 hover:text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-file-code"></i> Buat Preset Landing Proxy Isolir
+            </button>
+            <button onclick="bukaPresetModal('voucher')"
+              class="bg-amber-600/20 hover:bg-amber-600 border border-amber-500/30 text-amber-300 hover:text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-ticket"></i> Buat Preset Hotspot Login Voucher
+            </button>
+          </div>
+        </div>
+
+        <button onclick="simpanPengaturanSistem()"
+          class="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 px-6 rounded-xl flex items-center gap-2 shadow-lg shadow-blue-600/30 transition">
+          <i class="fa-solid fa-check"></i> Terapkan & Simpan Pengaturan
+        </button>
+      </div>
+
+    </main>
+
+    <!-- FLOATING BOTTOM NAVIGATION BAR (KHUSUS ANDROID / MOBILE) -->
+    <nav
+      class="fixed bottom-2.5 inset-x-2 max-w-md mx-auto bg-slate-900/95 backdrop-blur-md border border-slate-700/90 rounded-2xl shadow-2xl p-1 z-40 flex justify-around items-center text-[9px] text-slate-400 font-medium">
+      <button onclick="switchTab('dashboard')" id="mNavDashboard"
+        class="flex-1 flex flex-col items-center py-1 rounded-xl text-blue-400 bg-blue-500/10 font-bold transition">
+        <i class="fa-solid fa-chart-pie text-sm mb-0.5"></i>
+        <span>Dash</span>
+      </button>
+      <button onclick="switchTab('pelanggan'); filterLayanan('ALL');" id="mNavPelanggan"
+        class="flex-1 flex flex-col items-center py-1 rounded-xl hover:text-white transition">
+        <i class="fa-solid fa-users text-sm mb-0.5"></i>
+        <span>Pelanggan</span>
+      </button>
+      <button onclick="switchTab('voucher')" id="mNavVoucher"
+        class="flex-1 flex flex-col items-center py-1 rounded-xl hover:text-white transition">
+        <i class="fa-solid fa-ticket text-sm mb-0.5"></i>
+        <span>Voucher</span>
+      </button>
+      <button onclick="switchTab('transaksi')" id="mNavTx"
+        class="flex-1 flex flex-col items-center py-1 rounded-xl hover:text-white transition">
+        <i class="fa-solid fa-receipt text-sm mb-0.5"></i>
+        <span>Tagihan</span>
+      </button>
+      <button onclick="switchTab('portal')" id="mNavPortal"
+        class="flex-1 flex flex-col items-center py-1 rounded-xl hover:text-white transition">
+        <i class="fa-solid fa-user-check text-sm mb-0.5"></i>
+        <span>Portal</span>
+      </button>
+      <button onclick="switchTab('pengaturan')" id="mNavSettings"
+        class="flex-1 flex flex-col items-center py-1 rounded-xl hover:text-white transition">
+        <i class="fa-solid fa-sliders text-sm mb-0.5"></i>
+        <span>Setting</span>
+      </button>
+    </nav>
+
+    <!-- MODAL TAMBAH / EDIT / SETUP PELANGGAN -->
+    <div id="modalUser" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div
+        class="bg-slate-800 border border-slate-700 rounded-3xl max-w-sm w-full p-4 sm:p-5 space-y-3 max-h-[85vh] overflow-y-auto shadow-2xl">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+          <h3 class="font-bold text-sm text-white" id="modalTitle">Tambah Pelanggan Baru</h3>
+          <button onclick="tutupModalUser()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <input type="hidden" id="mId">
+        <input type="hidden" id="mRouter">
+        <input type="hidden" id="mKomentarLama">
+
+        <!-- Box Komentar Mentah Router (Patokan Setup Akun Lama) -->
+        <div id="wrapRawComment"
+          class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5 text-xs text-amber-200">
+          <div class="font-bold flex items-center gap-1 text-[11px] text-amber-400 mb-0.5">
+            <i class="fa-solid fa-comment-dots"></i> Catatan Komentar Asli Router:
+          </div>
+          <div id="txtRawComment" class="font-mono text-[10px] break-words text-slate-300">-</div>
+          <div class="text-[9px] text-amber-400/80 mt-1 italic">*Catatan ini tidak akan terhapus, melainkan otomatis digeser ke
+            bagian akhir format baru.</div>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold">Tipe Layanan / Sistem MikroTik</label>
+            <select id="mTipe" onchange="sesuaikanFormTipe()"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-bold text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="PPPOE">PPPoE Secret (Modem / ONT Rumahan)</option>
+              <option value="HOTSPOT">Hotspot User (Login Page / Voucher)</option>
+              <option value="IP_ISOLIR">Static IP (Firewall Address-List)</option>
+              <option value="IP_BINDING">Hotspot IP-Binding (Bypass MAC)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Nama Lengkap Pelanggan</label>
+            <input type="text" id="mNama" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-400 mb-1">Username / ID Pelanggan</label>
+              <input type="text" id="mUser"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+            </div>
+            <div id="wrapPass">
+              <label class="block text-slate-400 mb-1">Password Router</label>
+              <input type="text" id="mPass" value="123456"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-400 mb-1 font-semibold text-amber-400">Bandwidth (Up/Down)</label>
+              <input type="text" id="mRate" value="2M/10M" placeholder="Contoh: 2M/10M"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono font-bold text-xs">
+            </div>
+            <div id="wrapProfile">
+              <label class="block text-slate-400 mb-1">Profile (PPPoE / Hotspot)</label>
+              <input type="text" id="mProfile" value="default" placeholder="default"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs">
+            </div>
+          </div>
+          <div id="wrapRemoteIp">
+            <label class="block text-slate-400 mb-1">Remote IP Modem (PPPoE Statis - Opsional)</label>
+            <input type="text" id="mRemoteIp" placeholder="10.10.10.x"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs">
+          </div>
+          <div id="wrapIp" class="hidden">
+            <label class="block text-slate-400 mb-1">IP Target (Static IP / DHCP)</label>
+            <input type="text" id="mIp" placeholder="192.168.10.x"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+          </div>
+          <div id="wrapMac" class="hidden">
+            <label class="block text-slate-400 mb-1">MAC Address (Format: AA:BB:CC:DD:EE:FF)</label>
+            <input type="text" id="mMac" placeholder="00:1A:2B:3C:4D:5E"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono uppercase">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Alamat Rumah / Lokasi Pelanggan</label>
+            <input type="text" id="mAlamat" placeholder="RT 02 / RW 05 Gang Dahlia"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Nomor WhatsApp</label>
+            <input type="text" id="mWa" placeholder="08..."
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-400 mb-1">Paket</label>
+              <input type="text" id="mPaket" value="10 Mbps"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Tarif (Rp)</label>
+              <input type="number" id="mHarga" value="150000"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Tanggal Jatuh Tempo</label>
+            <input type="date" id="mTempo" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
+          </div>
+        </div>
+
+        <button onclick="simpanPelanggan()"
+          class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-xl text-xs font-bold mt-2 shadow-lg shadow-blue-600/30 transition">
+          Simpan & Sinkron ke Router
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL LIHAT CATATAN ASLI / KOMENTAR LAMA -->
+    <div id="modalCatatanLama"
+      class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="bg-slate-800 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-3 shadow-2xl">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+          <h3 class="font-bold text-sm text-white flex items-center gap-1.5">
+            <i class="fa-solid fa-note-sticky text-amber-400"></i> Catatan / Komentar Asli Router
+          </h3>
+          <button onclick="tutupModalCatatan()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="bg-slate-900 p-3.5 rounded-2xl border border-slate-700/80">
+          <div id="boxCatatanPelanggan" class="text-xs font-mono text-slate-200 whitespace-pre-wrap break-words leading-relaxed">-
+          </div>
+        </div>
+        <button onclick="tutupModalCatatan()"
+          class="w-full bg-slate-700 hover:bg-slate-600 text-white py-2 rounded-xl text-xs font-bold">
+          Tutup
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL GENERATOR VOUCHER MASSAL -->
+    <div id="modalVoucher" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div
+        class="bg-slate-800 border border-slate-700 rounded-3xl max-w-sm w-full p-4 sm:p-5 space-y-3 max-h-[85vh] overflow-y-auto shadow-2xl">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+          <h3 class="font-bold text-sm text-white flex items-center gap-1.5"><i class="fa-solid fa-ticket text-amber-400"></i>
+            Generate Voucher Massal</h3>
+          <button onclick="tutupModalVoucher()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <input type="hidden" id="vRouter">
+        <div class="space-y-2 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-400 mb-1">Jumlah Voucher</label>
+              <input type="number" id="vQty" value="20" min="1" max="200"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono font-bold">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Prefix (Awalan)</label>
+              <input type="text" id="vPrefix" value="WIFI-" placeholder="WIFI-"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono uppercase">
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-semibold text-amber-400">Nama Grup / Batch Manual (Opsional)</label>
+            <input type="text" id="vCustomBatch" placeholder="Contoh: WARUNG-KOPI / EVENT-DESA"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs uppercase">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-400 mb-1">Panjang Karakter</label>
+              <select id="vLen" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+                <option value="4" selected>4 Karakter</option>
+                <option value="5">5 Karakter</option>
+                <option value="6">6 Karakter</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Tipe Karakter</label>
+              <select id="vType" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
+                <option value="mix" selected>Angka & Huruf</option>
+                <option value="num">Angka Saja</option>
+                <option value="lower">Huruf Kecil</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Mode Akun Voucher</label>
+            <select id="vMode"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-bold text-amber-400">
+              <option value="same" selected>Username = Password (Praktis)</option>
+              <option value="diff">Username Beda Password</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-400 mb-1">Profile Hotspot</label>
+              <input type="text" id="vProfile" value="default" placeholder="default"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Limit Waktu (Uptime)</label>
+              <input type="text" id="vTime" placeholder="Contoh: 1h, 1d"
+                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Harga Jual per Voucher (Rp)</label>
+            <input type="number" id="vHarga" value="3000"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono font-bold text-emerald-400">
+          </div>
+        </div>
+        <button onclick="submitGenerateVoucher()"
+          class="w-full bg-amber-600 hover:bg-amber-500 text-white py-2.5 rounded-xl text-xs font-bold mt-2 shadow-lg shadow-amber-600/30 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-bolt"></i> Injeksi ke Router & Simpan
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL TEMPLATE CETAK VOUCHER (PRINT PREVIEW) -->
+    <div id="modalPrint"
+      class="hidden fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-3 overflow-y-auto">
+      <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-2xl w-full p-5 space-y-4 my-auto">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-2 print:hidden">
+          <div>
+            <h3 class="font-bold text-sm text-white" id="printTitle">Preview Lembar Kupon Voucher</h3>
+            <p class="text-[11px] text-slate-400">Siap dicetak ke printer biasa maupun printer kasir thermal</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="window.print()"
+              class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
+              <i class="fa-solid fa-print"></i> Print
+            </button>
+            <button onclick="tutupModalPrint()"
+              class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+          </div>
+        </div>
+        <div id="printContainer" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[70vh] overflow-y-auto p-1">
+          <!-- Kartu kupon di-render via JavaScript -->
+        </div>
+      </div>
+    </div>
+
+    <script>
+    let globalData = {};
+    let voucherBatchCache = {};
+    let currentClientUsername = '';
+    let currentFilter = 'ALL';
+    let currentStatusFilter = 'ALL';
+    let searchPelangganQuery = '';
+    let isRefreshing = false;
+    let syncTimer = null;
+    const SYNC_INTERVAL = 6000;
+
+    let currentPage = 1;
+    const pageSize = 50;
+
+    let currentBulanTagihan = 'ALL';
+    let currentTahunTagihan = '2026';
+
+    // Helper sanitasi teks untuk mencegah error kutip & XSS
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+        return String(str ?? '')
+            .replace(/\\/g, '\\\\')
+            .replace(/'/g, "\\'")
+            .replace(/"/g, '&quot;')
+            .replace(/\r?\n/g, ' ');
+    }
+
+    // -------------------------------------------------------------
+    // 1. ENGINE JAM DINAMIS WIB & BACKGROUND SYNC
+    // -------------------------------------------------------------
+    function updateLiveClock() {
+        const now = new Date();
+        const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+        const wibTime = new Date(utc + (3600000 * 7)); // GMT+7 WIB
+
+        const h = String(wibTime.getHours()).padStart(2, '0');
+        const m = String(wibTime.getMinutes()).padStart(2, '0');
+        const s = String(wibTime.getSeconds()).padStart(2, '0');
+
+        const d = String(wibTime.getDate()).padStart(2, '0');
+        const mo = String(wibTime.getMonth() + 1).padStart(2, '0');
+        const y = wibTime.getFullYear();
+
+        const clk = document.getElementById('hdrLiveClock');
+        if (clk) clk.innerText = `${h}:${m}:${s} WIB`;
+        const dt = document.getElementById('hdrLiveDate');
+        if (dt) dt.innerText = `${d}/${mo}/${y}`;
+        const prw = document.getElementById('cfgPreviewTime');
+        if (prw) prw.innerText = `${d}/${mo}/${y} ${h}:${m}:${s} WIB`;
+    }
+    setInterval(updateLiveClock, 1000);
+
+    function startBackgroundSync() {
+        stopBackgroundSync();
+        syncTimer = setInterval(async () => {
+            if (document.hidden) return;
+            const gate = document.getElementById('loginGatekeeper');
+            if (gate && !gate.classList.contains('hidden')) return;
+            await refreshData(true);
+            await checkRouter();
+        }, SYNC_INTERVAL);
+    }
+
+    function stopBackgroundSync() {
+        if (syncTimer) {
+            clearInterval(syncTimer);
+            syncTimer = null;
+        }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            stopBackgroundSync();
+        } else {
+            refreshData(true);
+            startBackgroundSync();
+        }
+    });
+
+    // -------------------------------------------------------------
+    // 2. SESI & LOGIN GATEKEEPER
+    // -------------------------------------------------------------
+    let csrfToken = '';
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async function(url, options = {}) {
+        const method = (options.method || 'GET').toUpperCase();
+        if (method !== 'GET') {
+            const headers = new Headers(options.headers || {});
+            if (csrfToken) headers.set('X-CSRF-Token', csrfToken);
+            options.headers = headers;
+            if (options.body instanceof FormData && csrfToken) {
+                options.body.append('_csrf', csrfToken);
+            }
+        }
+        options.credentials = 'same-origin';
+        return nativeFetch(url, options);
+    };
+
+    async function checkSession() {
+        try {
+            const res = await fetch('api.php?action=check_session');
+            const j = await res.json();
+            csrfToken = j.csrf_token || '';
+            if (j.status === 'success' && j.connected) {
+                document.getElementById('loginGatekeeper').classList.add('hidden');
+                const r = j.router;
+                const badge = document.getElementById('activeRouterBadge');
+                if (badge) badge.innerText = `${r.nama} (${r.host}:${r.port})`;
+                await checkRouter();
+                await refreshData(false);
+                await loadSettings();
+                startBackgroundSync();
+            } else {
+                stopBackgroundSync();
+                const lastHost = localStorage.getItem('rtrw_last_host');
+                const lastUser = localStorage.getItem('rtrw_last_user');
+                if (lastHost) document.getElementById('loginHost').value = lastHost;
+                if (lastUser) document.getElementById('loginUser').value = lastUser;
+                document.getElementById('loginGatekeeper').classList.remove('hidden');
+            }
+        } catch (e) {
+            document.getElementById('loginGatekeeper').classList.remove('hidden');
+        }
+    }
+
+    async function submitLoginRouter() {
+        const host = document.getElementById('loginHost').value.trim();
+        const user = document.getElementById('loginUser').value.trim();
+        const pass = document.getElementById('loginPass').value;
+        const btn  = document.getElementById('btnLoginSubmit');
+
+        if (!host || !user) return alert('Host/IP Router dan Username wajib diisi!');
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Menghubungkan...';
+
+        const fd = new FormData();
+        fd.append('host', host);
+        fd.append('user', user);
+        fd.append('pass', pass);
+
+        try {
+            const res = await fetch('api.php?action=login_router', { method: 'POST', body: fd });
+            const j = await res.json();
+            if (j.status === 'success') {
+                localStorage.setItem('rtrw_last_host', host);
+                localStorage.setItem('rtrw_last_user', user);
+                document.getElementById('loginGatekeeper').classList.add('hidden');
+                await checkSession();
+                await checkRouter();
+                await refreshData(false);
+                await loadSettings();
+                startBackgroundSync();
+            } else {
+                alert(j.message);
+            }
+        } catch (e) {
+            alert('Gagal menghubungi server backend.');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-plug"></i> Sambungkan ke Router';
+        }
+    }
+
+    async function logoutRouter() {
+        if (!confirm('Tutup koneksi router ini?')) return;
+        stopBackgroundSync();
+        await fetch('api.php?action=logout_router');
+        document.getElementById('loginGatekeeper').classList.remove('hidden');
+    }
+
+    // -------------------------------------------------------------
+    // 3. TAB CONTROLLER
+    // -------------------------------------------------------------
+    function switchTab(t) {
+        const tabs = ['dashboard', 'pelanggan', 'voucher', 'transaksi', 'portal', 'pengaturan'];
+        tabs.forEach(tab => {
+            const cap = tab.charAt(0).toUpperCase() + tab.slice(1);
+            const el = document.getElementById('tab' + cap);
+            if (el) el.classList.toggle('hidden', t !== tab);
+        });
+
+        const deskBtn = { dashboard: 'tabBtnDashboard', pelanggan: 'tabBtnPelanggan', voucher: 'tabBtnVoucher', transaksi: 'tabBtnTx', portal: 'tabBtnPortal', pengaturan: 'tabBtnPengaturan' };
+        for (const [k, id] of Object.entries(deskBtn)) {
+            const el = document.getElementById(id);
+            if (el) el.className = (t === k)
+                ? 'px-3 py-1.5 rounded-lg font-semibold bg-blue-600 text-white transition shadow-sm'
+                : 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition';
+        }
+
+        const mobBtn = { dashboard: 'mNavDashboard', pelanggan: 'mNavPelanggan', voucher: 'mNavVoucher', transaksi: 'mNavTx', portal: 'mNavPortal', pengaturan: 'mNavSettings' };
+        for (const [k, id] of Object.entries(mobBtn)) {
+            const el = document.getElementById(id);
+            if (el) el.className = (t === k)
+                ? 'flex-1 flex flex-col items-center py-1 rounded-xl text-blue-400 bg-blue-500/10 font-bold transition'
+                : 'flex-1 flex flex-col items-center py-1 rounded-xl hover:text-white transition';
+        }
+
+        if (t === 'voucher') loadVoucherBatches();
+        if (t === 'pengaturan') loadSettings();
+    }
+
+    function filterStatus(st) {
+        currentStatusFilter = st;
+        currentPage = 1;
+        const btns = { 'ALL': 'stAll', 'AKTIF': 'stAktifBtn', 'ISOLIR': 'stIsolirBtn', 'SETUP': 'stSetupBtn' };
+        for (const [k, id] of Object.entries(btns)) {
+            const el = document.getElementById(id);
+            if (el) el.className = (st === k)
+                ? 'px-2.5 py-1 rounded-lg font-bold bg-blue-600 text-white text-[11px] transition shadow-sm'
+                : 'px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-400 border border-slate-700 text-[11px] hover:text-white transition';
+        }
+        renderDashboard();
+    }
+
+    function filterLayanan(type) {
+        currentFilter = type;
+        currentPage = 1;
+        const types = ['ALL', 'PPPOE', 'HOTSPOT', 'IP_ISOLIR', 'IP_BINDING'];
+        types.forEach(t => {
+            const el = document.getElementById('fltr' + t);
+            if (el) el.className = (t === type)
+                ? 'px-3 py-1 rounded-xl font-bold bg-indigo-600 text-white shadow-sm flex items-center gap-1.5 whitespace-nowrap transition'
+                : 'px-3 py-1 rounded-xl font-bold bg-slate-800 text-slate-300 hover:text-white border border-slate-700 flex items-center gap-1.5 whitespace-nowrap transition';
+        });
+        renderDashboard();
+    }
+
+    function cariPelangganLive(val) {
+        searchPelangganQuery = (val || '').toLowerCase().trim();
+        currentPage = 1;
+        renderDashboard();
+    }
+
+    function gantiHalaman(delta) {
+        currentPage += delta;
+        renderDashboard();
+    }
+
+    function gantiBulanTagihan() {
+        currentBulanTagihan = document.getElementById('selBulanTagihan').value;
+        currentTahunTagihan = document.getElementById('selTahunTagihan').value;
+        renderDashboard();
+    }
+
+    // -------------------------------------------------------------
+    // 4. DATA RENDER & OPTIMIZED MOBILE DISPLAY
+    // -------------------------------------------------------------
+    async function checkRouter() {
+        const el = document.getElementById('routerIndicator');
+        try {
+            const res = await fetch('api.php?action=ping_router');
+            const data = await res.json();
+            if (data.status === 'success') {
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> ${escapeHtml(data.router)} Online (${escapeHtml(data.uptime)}) | CPU: ${escapeHtml(data.cpu_load)}`;
+                el.className = 'text-[9px] sm:text-[10px] text-emerald-400 flex items-center gap-1 font-semibold truncate';
+                const badge = document.getElementById('activeRouterBadge');
+                if (badge) badge.innerText = `${data.router} (${data.host})`;
+                const lblP = document.getElementById('lblActiveRouterBadge');
+                if (lblP) lblP.innerText = data.router;
+                const lblV = document.getElementById('lblVoucherRouterBadge');
+                if (lblV) lblV.innerText = data.router;
+                const dR = document.getElementById('dashRouterId');
+                if (dR) dR.innerText = data.host;
+                const dN = document.getElementById('dashRouterName');
+                if (dN) dN.innerText = data.router;
+            } else throw new Error();
+        } catch {
+            el.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span> Router Offline';
+            el.className = 'text-[9px] sm:text-[10px] text-rose-400 flex items-center gap-1 font-semibold truncate';
+        }
+    }
+
+    async function refreshData(silent = false) {
+        if (isRefreshing) return;
+        isRefreshing = true;
+        try {
+            const res = await fetch('api.php?action=dashboard_data');
+            const resJson = await res.json();
+            if (resJson.status === 'success') {
+                globalData = resJson.data;
+                renderDashboard();
+            }
+        } catch (e) {
+            if (!silent) console.error('Gagal mengambil data router', e);
+        } finally {
+            isRefreshing = false;
+        }
+    }
+
+    function renderDashboard() {
+        document.getElementById('stTotal').innerText = globalData.total_user || 0;
+        document.getElementById('stAktif').innerText = globalData.aktif || 0;
+        document.getElementById('stIsolir').innerText = globalData.isolir || 0;
+        document.getElementById('stUang').innerText = 'Rp ' + Number(globalData.pendapatan || 0).toLocaleString('id-ID');
+
+        const allPelanggan = Object.values(globalData.pelanggan || {});
+        const counts = { ALL: allPelanggan.length, PPPOE: 0, HOTSPOT: 0, IP_ISOLIR: 0, IP_BINDING: 0 };
+        allPelanggan.forEach(p => {
+            const s = (p.tipe_layanan || 'PPPOE').toUpperCase();
+            if (counts[s] !== undefined) counts[s]++;
+        });
+        for (const [k, v] of Object.entries(counts)) {
+            const el = document.getElementById('cnt' + k);
+            if (el) el.innerText = v;
+            const elDash = document.getElementById('cnt' + k + '_dash');
+            if (elDash) elDash.innerText = v;
+        }
+
+        // Render Log Realtime
+        const logsBox = document.getElementById('dashLogs');
+        if (logsBox) {
+            const listLogs = globalData.logs || [];
+            logsBox.innerHTML = '';
+            if (listLogs.length === 0) {
+                logsBox.innerHTML = '<div class="text-slate-500 text-center py-4 text-xs">Belum ada riwayat aktivitas sistem.</div>';
+            } else {
+                listLogs.forEach(l => {
+                    const item = document.createElement('div');
+                    item.className = 'bg-slate-900/60 border border-slate-700/40 p-2 rounded-xl flex items-center justify-between gap-2';
+                    item.innerHTML = `
+                        <div class="flex items-center gap-2 truncate">
+                            <span class="text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700">SYS</span>
+                            <span class="text-slate-200 truncate">${escapeHtml(l.aksi)}</span>
+                        </div>
+                        <span class="text-slate-500 text-[10px] shrink-0">${escapeHtml(l.waktu)}</span>
+                    `;
+                    logsBox.appendChild(item);
+                });
+            }
+        }
+
+        // Filter Pelanggan
+        let listPelanggan = allPelanggan;
+        if (currentFilter !== 'ALL') {
+            listPelanggan = listPelanggan.filter(p => (p.tipe_layanan || 'PPPOE').toUpperCase() === currentFilter);
+        }
+        if (currentStatusFilter === 'AKTIF') {
+            listPelanggan = listPelanggan.filter(p => p.status === 'Aktif');
+        } else if (currentStatusFilter === 'ISOLIR') {
+            listPelanggan = listPelanggan.filter(p => p.status === 'Isolir');
+        } else if (currentStatusFilter === 'SETUP') {
+            listPelanggan = listPelanggan.filter(p => p.needs_setup);
+        }
+
+        if (searchPelangganQuery) {
+            listPelanggan = listPelanggan.filter(p => {
+                return (p.nama || '').toLowerCase().includes(searchPelangganQuery) ||
+                       (p.username || '').toLowerCase().includes(searchPelangganQuery) ||
+                       (p.alamat || '').toLowerCase().includes(searchPelangganQuery) ||
+                       (p.ip_target || '').toLowerCase().includes(searchPelangganQuery) ||
+                       (p.remote_ip || '').toLowerCase().includes(searchPelangganQuery) ||
+                       (p.whatsapp || '').toLowerCase().includes(searchPelangganQuery) ||
+                       (p.id || '').toLowerCase().includes(searchPelangganQuery);
+            });
+        }
+
+        const totalItems = listPelanggan.length;
+        const totalPages = Math.ceil(totalItems / pageSize) || 1;
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+
+        const startIndex = (currentPage - 1) * pageSize;
+        const pagedPelanggan = listPelanggan.slice(startIndex, startIndex + pageSize);
+
+        const pageInfo = document.getElementById('pageInfo');
+        if (pageInfo) {
+            const endIdx = Math.min(startIndex + pageSize, totalItems);
+            pageInfo.innerText = totalItems > 0
+                ? "Menampilkan " + (startIndex + 1) + "-" + endIdx + " dari " + totalItems + " akun"
+                : "Tidak ada data pelanggan";
+        }
+        const pageBadge = document.getElementById('pageNumberBadge');
+        if (pageBadge) pageBadge.innerText = currentPage + " / " + totalPages;
+        const btnPrev = document.getElementById('btnPrevPage');
+        if (btnPrev) btnPrev.disabled = (currentPage <= 1);
+        const btnNext = document.getElementById('btnNextPage');
+        if (btnNext) btnNext.disabled = (currentPage >= totalPages);
+
+        listPelanggan = pagedPelanggan;
+
+        const badgeMap = {
+            'PPPOE': 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30',
+            'HOTSPOT': 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
+            'IP_ISOLIR': 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30',
+            'IP_BINDING': 'bg-purple-500/20 text-purple-400 border border-purple-500/30'
+        };
+
+        // Render Mobile Cards
+        const cardContainer = document.getElementById('cardsPelangganMobile');
+        if (cardContainer) {
+            cardContainer.innerHTML = '';
+            if (listPelanggan.length === 0) {
+                cardContainer.innerHTML = '<div class="p-6 text-center text-slate-500 text-xs">Tidak ada data pelanggan yang cocok.</div>';
+            } else {
+                listPelanggan.forEach(p => {
+                    const srv = p.tipe_layanan || 'PPPOE';
+                    const badgeClass = badgeMap[srv] || 'bg-slate-700 text-slate-300';
+                    const subInfo = p.remote_ip || (p.mac_address || (p.ip_target || 'IP Dinamis'));
+                    const isAktif = p.status === 'Aktif';
+                    const isLegacy = p.needs_setup;
+                    const uAttr = escapeAttr(p.username);
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-slate-900 border border-slate-700/80 rounded-2xl p-2.5 space-y-2 shadow-sm text-xs';
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start gap-1.5">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-white text-[12px] flex items-center gap-1 truncate">
+                                    <span class="truncate">${escapeHtml(p.nama)}</span>
+                                    <span class="px-1.5 py-0.2 rounded text-[8px] font-bold shrink-0 ${badgeClass}">${escapeHtml(srv)}</span>
+                                    ${isLegacy ? '<span class="px-1 py-0.2 bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[8px] rounded font-bold">Butuh Setup</span>' : ''}
+                                </div>
+                                <div class="text-[10px] text-slate-400 font-mono mt-0.5 truncate">${escapeHtml(p.username)} | ${escapeHtml(subInfo)}</div>
+                                ${p.alamat ? `<div class="text-[9px] text-slate-400 truncate mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-0.5"></i> ${escapeHtml(p.alamat)}</div>` : ''}
+                            </div>
+                            <span class="px-2 py-0.5 rounded text-[9px] font-bold shrink-0 ${isAktif ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
+                                ${escapeHtml(p.status)}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5 bg-slate-800/80 p-2 rounded-xl text-[10px] border border-slate-700/50">
+                            <div>
+                                <div class="text-[8px] text-slate-400 uppercase tracking-wider font-semibold">Paket & Limit</div>
+                                <div class="font-semibold text-slate-200 truncate">${escapeHtml(p.paket)}</div>
+                                <div class="text-[9px] text-amber-400 font-mono mt-0.5">⚡ ${escapeHtml(p.rate_limit || '2M/10M')}</div>
+                            </div>
+                            <div>
+                                <div class="text-[8px] text-slate-400 uppercase tracking-wider font-semibold">Tarif & Tempo</div>
+                                <div class="font-bold text-blue-400">Rp ${Number(p.harga).toLocaleString('id-ID')}</div>
+                                <div class="text-[9px] text-slate-300 font-mono mt-0.5">📅 ${escapeHtml(p.jatuh_tempo)}</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1 pt-1 border-t border-slate-800">
+                            <button onclick="toggleIsolir('${uAttr}', this)" class="py-1.5 px-2 rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 shadow-sm flex-1 ${isAktif ? 'bg-rose-500/20 text-rose-400 hover:bg-rose-600 hover:text-white border border-rose-500/30' : 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-600 hover:text-white border border-emerald-500/30'}">
+                                <i class="fa-solid ${isAktif ? 'fa-ban' : 'fa-check'}"></i> <span>${isAktif ? 'Isolir' : 'Buka'}</span>
+                            </button>
+                            ${!isAktif ? `<button onclick="kirimTagihanWASopan('${uAttr}')" class="py-1.5 px-2 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white transition text-[10px] font-bold flex items-center justify-center gap-1" title="Kirim Tagihan WA Resmi"><i class="fa-brands fa-whatsapp text-sm"></i> <span>WA Tagihan</span></button>` : ''}
+                            ${isLegacy ? `<button onclick="bukaSetupUser('${uAttr}')" class="py-1.5 px-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500 hover:text-slate-900 transition text-[10px] font-bold flex items-center justify-center gap-1"><i class="fa-solid fa-bolt"></i> <span>Setup</span></button>` : ''}
+                            ${p.komentar_lama ? `<button onclick="lihatKomentarLama('${uAttr}')" class="py-1.5 px-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition text-[10px]" title="Lihat Catatan Lama"><i class="fa-solid fa-note-sticky text-amber-400"></i></button>` : ''}
+                            <button onclick="editPelanggan('${uAttr}')" class="py-1.5 px-2 rounded-xl bg-slate-800 text-blue-400 border border-slate-700 hover:bg-blue-600 hover:text-white transition text-[10px]"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="hapusPelanggan('${uAttr}', '${escapeAttr(srv)}', '${escapeAttr(p.mac_address || '')}', '${escapeAttr(p.ip_target || '')}')" class="py-1.5 px-2 rounded-xl bg-slate-800 text-rose-400 border border-slate-700 hover:bg-rose-600 hover:text-white transition text-[10px]"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    `;
+                    cardContainer.appendChild(card);
+                });
+            }
+        }
+
+        // Render Desktop Table
+        const tbP = document.getElementById('tbPelanggan');
+        if (tbP) {
+            tbP.innerHTML = '';
+            if (listPelanggan.length === 0) {
+                tbP.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-500">Tidak ada data pelanggan yang cocok.</td></tr>';
+            } else {
+                listPelanggan.forEach(p => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-700/30 transition';
+                    const srv = p.tipe_layanan || 'PPPOE';
+                    const badgeClass = badgeMap[srv] || 'bg-slate-700 text-slate-300';
+                    const subInfo = p.remote_ip || (p.mac_address || (p.ip_target || 'IP Dinamis'));
+                    const bandwidthLimit = p.rate_limit || '2M/10M';
+                    const isLegacy = p.needs_setup;
+                    const uAttr = escapeAttr(p.username);
+
+                    tr.innerHTML = `
+                        <td class="p-3">
+                            <div class="font-bold text-white flex items-center gap-1.5">
+                                <span>${escapeHtml(p.nama)}</span>
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${badgeClass}">${escapeHtml(srv)}</span>
+                                ${isLegacy ? '<span class="px-1.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] rounded font-bold">Butuh Setup</span>' : ''}
+                            </div>
+                            <div class="text-[10px] text-slate-400">${escapeHtml(p.whatsapp || '-')} (${escapeHtml(p.id)})</div>
+                            ${p.alamat ? `<div class="text-[10px] text-slate-400 mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${escapeHtml(p.alamat)}</div>` : ''}
+                        </td>
+                        <td class="p-3 font-mono text-[11px] text-slate-300">
+                            <div class="font-bold text-slate-200">${escapeHtml(p.username)}</div>
+                            <div class="text-[9px] text-slate-400">${escapeHtml(subInfo)}</div>
+                        </td>
+                        <td class="p-3">
+                            <div>${escapeHtml(p.paket)}</div>
+                            <div class="text-blue-400 font-bold">Rp ${Number(p.harga).toLocaleString('id-ID')}</div>
+                            <div class="text-[9px] text-amber-400 font-mono mt-0.5">⚡ ${escapeHtml(bandwidthLimit)}</div>
+                        </td>
+                        <td class="p-3 font-mono text-slate-300">${escapeHtml(p.jatuh_tempo)}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${p.status === 'Aktif' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">
+                                ${escapeHtml(p.status)}
+                            </span>
+                        </td>
+                        <td class="p-3 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="toggleIsolir('${uAttr}', this)" title="Isolir / Aktifkan" class="p-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300">
+                                    <i class="fa-solid ${p.status === 'Aktif' ? 'fa-ban text-rose-400' : 'fa-check text-emerald-400'}"></i>
+                                </button>
+                                ${p.status === 'Isolir' ? `
+                                    <button onclick="kirimTagihanWASopan('${uAttr}')" title="Kirim Tagihan WA Resmi" class="p-2 rounded-xl bg-emerald-900/40 text-emerald-400 hover:bg-emerald-600 hover:text-white transition">
+                                        <i class="fa-brands fa-whatsapp"></i>
+                                    </button>
+                                ` : ''}
+                                ${isLegacy ? `
+                                    <button onclick="bukaSetupUser('${uAttr}')" title="Setup Format Akun" class="p-2 rounded-xl bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-slate-900 transition">
+                                        <i class="fa-solid fa-bolt"></i>
+                                    </button>
+                                ` : ''}
+                                ${p.komentar_lama ? `
+                                    <button onclick="lihatKomentarLama('${uAttr}')" title="Lihat Catatan Asli" class="p-2 rounded-xl bg-slate-700 hover:text-amber-300 text-slate-300">
+                                        <i class="fa-solid fa-note-sticky text-amber-400"></i>
+                                    </button>
+                                ` : ''}
+                                <button onclick="editPelanggan('${uAttr}')" title="Edit Pelanggan" class="p-2 rounded-xl bg-slate-700 hover:bg-blue-900/50 text-blue-400">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button onclick="hapusPelanggan('${uAttr}', '${escapeAttr(srv)}', '${escapeAttr(p.mac_address || '')}', '${escapeAttr(p.ip_target || '')}')" title="Hapus User" class="p-2 rounded-xl bg-slate-700 hover:bg-rose-900/50 text-rose-400">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    tbP.appendChild(tr);
+                });
+            }
+        }
+
+        // Render Tagihan dengan Paginasi Bulan
+        renderTagihanBulan(allPelanggan);
+    }
+
+    function renderTagihanBulan(allPelanggan) {
+        const cardTx = document.getElementById('cardsTransaksiMobile');
+        const tbT = document.getElementById('tbTransaksi');
+        if (!cardTx && !tbT) return;
+
+        let billList = [...allPelanggan];
+        if (currentBulanTagihan !== 'ALL') {
+            billList = billList.filter(p => {
+                if (!p.jatuh_tempo) return false;
+                const parts = p.jatuh_tempo.split('-');
+                return parts[0] === currentTahunTagihan && parts[1] === currentBulanTagihan;
+            });
+        }
+
+        billList.sort((a, b) => {
+            if (a.status === 'Isolir' && b.status !== 'Isolir') return -1;
+            if (a.status !== 'Isolir' && b.status === 'Isolir') return 1;
+            return (a.jatuh_tempo || '').localeCompare(b.jatuh_tempo || '');
+        });
+
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        if (cardTx) {
+            cardTx.innerHTML = '';
+            if (billList.length === 0) {
+                cardTx.innerHTML = '<div class="p-6 text-center text-slate-500 text-xs">Tidak ada tagihan untuk periode bulan ini.</div>';
+            } else {
+                billList.forEach(p => {
+                    const isTerbayar = p.status === 'Aktif' && (p.jatuh_tempo >= todayStr);
+                    const invId = 'INV-' + (p.id || p.username).replace(/[^a-zA-Z0-9]/g, '');
+                    const div = document.createElement('div');
+                    div.className = 'bg-slate-900 border border-slate-700/80 rounded-2xl p-2.5 space-y-2 text-xs';
+                    div.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <span class="font-mono font-bold text-blue-400 text-xs">${escapeHtml(invId)}</span>
+                            <span class="px-2 py-0.5 rounded text-[9px] font-bold ${isTerbayar ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'}">
+                                ${isTerbayar ? 'Lunas / Aktif' : 'Menunggu Bayar'}
+                            </span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-300 font-semibold">${escapeHtml(p.nama)} (${escapeHtml(p.username)})</span>
+                            <span class="font-extrabold text-white text-sm">Rp ${Number(p.harga || 0).toLocaleString('id-ID')}</span>
+                        </div>
+                        <div class="flex justify-between items-center text-[10px] text-slate-400 pt-1 border-t border-slate-800">
+                            <span>Jatuh Tempo: <b class="text-slate-300 font-mono">${escapeHtml(p.jatuh_tempo)}</b></span>
+                            ${!isTerbayar ? `<button onclick="konfirmasiPembayaran('${escapeAttr(p.username)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-bold text-[10px] shadow-sm"><i class="fa-solid fa-check mr-1"></i> Setujui Lunas</button>` : '<span class="text-emerald-400 font-semibold text-[10px]"><i class="fa-solid fa-circle-check mr-1"></i>Terverifikasi</span>'}
+                        </div>
+                    `;
+                    cardTx.appendChild(div);
+                });
+            }
+        }
+
+        if (tbT) {
+            tbT.innerHTML = '';
+            if (billList.length === 0) {
+                tbT.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-500">Tidak ada tagihan untuk periode bulan ini.</td></tr>';
+            } else {
+                billList.forEach(p => {
+                    const isTerbayar = p.status === 'Aktif' && (p.jatuh_tempo >= todayStr);
+                    const invId = 'INV-' + (p.id || p.username).replace(/[^a-zA-Z0-9]/g, '');
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-700/30 transition';
+                    tr.innerHTML = `
+                        <td class="p-3.5 font-mono text-blue-400 font-bold">${escapeHtml(invId)}</td>
+                        <td class="p-3.5">
+                            <div class="font-bold text-white">${escapeHtml(p.nama)}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(p.username)} (${escapeHtml(p.tipe_layanan || 'PPPOE')})</div>
+                        </td>
+                        <td class="p-3.5 font-bold text-slate-200">Rp ${Number(p.harga || 0).toLocaleString('id-ID')}</td>
+                        <td class="p-3.5 text-slate-300 font-mono text-[11px]">${escapeHtml(p.jatuh_tempo)}</td>
+                        <td class="p-3.5">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isTerbayar ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'}">
+                                ${isTerbayar ? 'Lunas / Aktif' : 'Menunggu Bayar'}
+                            </span>
+                        </td>
+                        <td class="p-3.5 text-center">
+                            ${!isTerbayar ? `
+                                <button onclick="konfirmasiPembayaran('${escapeAttr(p.username)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg font-bold text-[10px] shadow-md shadow-emerald-600/20">
+                                    <i class="fa-solid fa-check mr-1"></i> Setujui Lunas
+                                </button>
+                            ` : '<span class="text-emerald-400 text-[10px] font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Terverifikasi</span>'}
+                        </td>
+                    `;
+                    tbT.appendChild(tr);
+                });
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 5. WHATSAPP RESMI & SOPAN UNTUK AKUN TERISOLIR
+    // -------------------------------------------------------------
+    function kirimTagihanWASopan(u) {
+        const list = Object.values(globalData.pelanggan || {});
+        const p = list.find(item => (item.username || '').toLowerCase() === String(u || '').toLowerCase());
+        if (!p) return alert('Data pelanggan tidak ditemukan!');
+
+        const wa = p.whatsapp || '';
+        if (!wa) return alert('Nomor WhatsApp pelanggan belum terdaftar!');
+        let hp = wa.replace(/[^0-9]/g, '');
+        if (hp.startsWith('0')) hp = '62' + hp.substring(1);
+
+        const alamatLine = p.alamat ? `Alamat: ${p.alamat}\n` : '';
+        const pesan = `Yth. Bpk/Ibu *${p.nama}*,
+${alamatLine}
+Kami dari layanan *RTRW-Net* menginformasikan bahwa akses internet Anda saat ini dinonaktifkan sementara karena telah melewati batas jatuh tempo pembayaran.
+
+📋 *Rincian Tagihan:*
+• Layanan Paket: *${p.paket}*
+• Tanggal Tempo: *${p.jatuh_tempo}*
+• Total Pembayaran: *Rp ${Number(p.harga || 0).toLocaleString('id-ID')}*
+
+Mohon untuk segera melakukan pelunasan tagihan agar koneksi internet Anda dapat diaktifkan kembali secara otomatis oleh sistem kami.
+
+Jika Bapak/Ibu sudah melakukan pembayaran atau membutuhkan bantuan, silakan kirimkan bukti transfer melalui pesan ini.
+
+Terima kasih atas kerja sama dan pengertiannya.
+_Salam hangat, Pengelola Jaringan RTRW-Net_`;
+
+        window.open(`https://api.whatsapp.com/send?phone=${hp}&text=${encodeURIComponent(pesan)}`, '_blank');
+    }
+
+    // -------------------------------------------------------------
+    // 6. SETUP AKUN WARISAN & LIHAT CATATAN LAMA
+    // -------------------------------------------------------------
+    function bukaSetupUser(u) {
+        const list = Object.values(globalData.pelanggan || {});
+        const p = list.find(item => item.username.toLowerCase() === u.toLowerCase());
+        if (!p) return alert('Data pelanggan tidak ditemukan!');
+
+        bukaModalUser();
+        document.getElementById('modalTitle').innerText = '⚡ Setup Akun: ' + p.username;
+        document.getElementById('mUser').value = p.username;
+        document.getElementById('mUser').readOnly = true;
+        document.getElementById('mPass').value = p.password || '123456';
+        document.getElementById('mTipe').value = p.tipe_layanan || 'PPPOE';
+        document.getElementById('mNama').value = p.nama || '';
+        document.getElementById('mAlamat').value = p.alamat || '';
+        document.getElementById('mWa').value = p.whatsapp || '';
+        document.getElementById('mRate').value = p.rate_limit || '2M/10M';
+        document.getElementById('mProfile').value = p.profile || 'default';
+        document.getElementById('mRemoteIp').value = p.remote_ip || '';
+        document.getElementById('mIp').value = p.ip_target || '';
+        document.getElementById('mMac').value = p.mac_address || '';
+        document.getElementById('mKomentarLama').value = p.raw_comment || (p.komentar_lama || '');
+
+        const wrapRaw = document.getElementById('wrapRawComment');
+        const txtRaw = document.getElementById('txtRawComment');
+        if (p.raw_comment || p.komentar_lama) {
+            wrapRaw.classList.remove('hidden');
+            txtRaw.innerText = p.raw_comment || p.komentar_lama;
+        } else {
+            wrapRaw.classList.add('hidden');
+        }
+        sesuaikanFormTipe();
+    }
+
+    function lihatKomentarLama(u) {
+        const list = Object.values(globalData.pelanggan || {});
+        const p = list.find(item => item.username.toLowerCase() === u.toLowerCase());
+        if (!p) return alert('Pelanggan tidak ditemukan!');
+
+        document.getElementById('boxCatatanPelanggan').innerText = p.komentar_lama || (p.raw_comment || 'Tidak ada catatan lama pada akun ini.');
+        document.getElementById('modalCatatanLama').classList.remove('hidden');
+    }
+
+    function tutupModalCatatan() {
+        document.getElementById('modalCatatanLama').classList.add('hidden');
+    }
+
+    // -------------------------------------------------------------
+    // 7. AKSI PELANGGAN (DIRECT ISOLIR, EDIT, SIMPAN)
+    // -------------------------------------------------------------
+    async function toggleIsolir(u, btnEl) {
+        const list = Object.values(globalData.pelanggan || {});
+        const found = list.find(p => p.username === u);
+        if (!found) return alert('Data pelanggan tidak ditemukan di memori.');
+
+        const currStatus = found.status || 'Aktif';
+        const tipe = found.tipe_layanan || 'PPPOE';
+        const ip = found.ip_target || found.remote_ip || '';
+        const mac = found.mac_address || '';
+
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> <span class="text-[9px]">Memproses...</span>';
+            btnEl.classList.add('opacity-75', 'cursor-not-allowed');
+        }
+
+        const fd = new FormData();
+        fd.append('username', u);
+        fd.append('tipe_layanan', tipe);
+        fd.append('status', currStatus);
+        if (ip) fd.append('ip_target', ip);
+        if (mac) fd.append('mac_address', mac);
+
+        try {
+            const res = await fetch('api.php?action=toggle_isolir', { method: 'POST', body: fd });
+            const j = await res.json();
+            if (j.status === 'success' && j.new_status) {
+                found.status = j.new_status;
+                await refreshData(true);
+            } else {
+                alert(j.message || 'Gagal mengubah status di router');
+            }
+        } catch (e) {
+            console.error('Gagal toggle isolir', e);
+            alert('Koneksi ke router terputus saat memproses status.');
+        } finally {
+            renderDashboard();
+        }
+    }
+
+    async function hapusPelanggan(u, tipe, mac, ip) {
+        if (!confirm(`Hapus pelanggan ${u} dari MikroTik?`)) return;
+        const fd = new FormData();
+        fd.append('username', u);
+        fd.append('tipe_layanan', tipe);
+        fd.append('mac_address', mac);
+        fd.append('ip_target', ip);
+        const res = await fetch('api.php?action=delete_user', { method: 'POST', body: fd });
+        const j = await res.json();
+        alert(j.message);
+        await refreshData(false);
+    }
+
+    async function konfirmasiPembayaran(username) {
+        if (!confirm(`Konfirmasi pembayaran untuk ${username}? Tempo akan diperpanjang 30 hari & isolir dibuka.`)) return;
+        const fd = new FormData();
+        fd.append('username', username);
+        const res = await fetch('api.php?action=confirm_payment', { method: 'POST', body: fd });
+        const j = await res.json();
+        alert(j.message);
+        await refreshData(false);
+    }
+
+    function sesuaikanFormTipe() {
+        const tipe = document.getElementById('mTipe').value;
+        const wPass = document.getElementById('wrapPass');
+        const wProfile = document.getElementById('wrapProfile');
+        const wRemoteIp = document.getElementById('wrapRemoteIp');
+        const wIp = document.getElementById('wrapIp');
+        const wMac = document.getElementById('wrapMac');
+
+        wPass.classList.toggle('hidden', tipe === 'IP_ISOLIR' || tipe === 'IP_BINDING');
+        wProfile.classList.toggle('hidden', tipe === 'IP_ISOLIR' || tipe === 'IP_BINDING');
+        wRemoteIp.classList.toggle('hidden', tipe !== 'PPPOE');
+        wIp.classList.toggle('hidden', tipe !== 'IP_ISOLIR' && tipe !== 'IP_BINDING');
+        wMac.classList.toggle('hidden', tipe !== 'IP_BINDING');
+    }
+
+    function bukaModalUser() {
+        document.getElementById('modalTitle').innerText = 'Tambah Pelanggan Baru';
+        document.getElementById('mUser').readOnly = false;
+        document.getElementById('mId').value = '';
+        document.getElementById('mTipe').value = 'PPPOE';
+        document.getElementById('mNama').value = '';
+        document.getElementById('mAlamat').value = '';
+        document.getElementById('mUser').value = '';
+        document.getElementById('mPass').value = '123456';
+        document.getElementById('mRate').value = '2M/10M';
+        document.getElementById('mProfile').value = 'default';
+        document.getElementById('mRemoteIp').value = '';
+        document.getElementById('mIp').value = '';
+        document.getElementById('mMac').value = '';
+        document.getElementById('mWa').value = '';
+        document.getElementById('mKomentarLama').value = '';
+        document.getElementById('mTempo').value = new Date(Date.now() + 30*24*60*60*1000).toISOString().split('T')[0];
+        document.getElementById('wrapRawComment').classList.add('hidden');
+        sesuaikanFormTipe();
+        document.getElementById('modalUser').classList.remove('hidden');
+    }
+
+    function editPelanggan(u) {
+        const list = Object.values(globalData.pelanggan || {});
+        const p = list.find(item => item.username.toLowerCase() === u.toLowerCase());
+        if (!p) return alert('Data pelanggan tidak ditemukan!');
+        bukaModalUser();
+        document.getElementById('modalTitle').innerText = 'Edit Pelanggan: ' + p.nama;
+        document.getElementById('mId').value = p.id || '';
+        document.getElementById('mTipe').value = p.tipe_layanan || 'PPPOE';
+        document.getElementById('mNama').value = p.nama || '';
+        document.getElementById('mAlamat').value = p.alamat || '';
+        document.getElementById('mUser').value = p.username || '';
+        document.getElementById('mUser').readOnly = true;
+        document.getElementById('mPass').value = p.password || '123456';
+        document.getElementById('mRate').value = p.rate_limit || '2M/10M';
+        document.getElementById('mProfile').value = p.profile || 'default';
+        document.getElementById('mRemoteIp').value = p.remote_ip || '';
+        document.getElementById('mIp').value = p.ip_target || '';
+        document.getElementById('mMac').value = p.mac_address || '';
+        document.getElementById('mWa').value = p.whatsapp || '';
+        document.getElementById('mPaket').value = p.paket || '10 Mbps';
+        document.getElementById('mHarga').value = p.harga || 150000;
+        document.getElementById('mTempo').value = p.jatuh_tempo || '';
+        document.getElementById('mKomentarLama').value = p.komentar_lama || (p.raw_comment || '');
+        sesuaikanFormTipe();
+    }
+
+    function tutupModalUser() {
+        document.getElementById('modalUser').classList.add('hidden');
+    }
+
+    async function simpanPelanggan() {
+        const btn = document.querySelector('#modalUser button[onclick="simpanPelanggan()"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menyimpan ke Router...';
+        }
+
+        const fd = new FormData();
+        fd.append('tipe_layanan', document.getElementById('mTipe').value);
+        fd.append('nama', document.getElementById('mNama').value);
+        fd.append('alamat', document.getElementById('mAlamat').value);
+        fd.append('username', document.getElementById('mUser').value);
+        fd.append('password', document.getElementById('mPass').value);
+        fd.append('rate_limit', document.getElementById('mRate').value);
+        fd.append('profile', document.getElementById('mProfile').value);
+        fd.append('remote_ip', document.getElementById('mRemoteIp').value);
+        fd.append('ip_target', document.getElementById('mIp').value);
+        fd.append('mac_address', document.getElementById('mMac').value);
+        fd.append('whatsapp', document.getElementById('mWa').value);
+        fd.append('paket', document.getElementById('mPaket').value);
+        fd.append('harga', document.getElementById('mHarga').value);
+        fd.append('jatuh_tempo', document.getElementById('mTempo').value);
+        fd.append('komentar_lama', document.getElementById('mKomentarLama').value);
+
+        try {
+            const res = await fetch('api.php?action=save_user', { method: 'POST', body: fd });
+            const j = await res.json();
+            alert(j.message);
+            if (j.status === 'success') {
+                tutupModalUser();
+                await refreshData(false);
+            }
+        } catch (e) {
+            alert('Gagal menghubungi router saat menyimpan data.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = 'Simpan & Sinkron ke Router';
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 8. VOUCHER ENGINE (GRUP MANUAL & PERPANJANG WAKTU)
+    // -------------------------------------------------------------
+    function bukaModalVoucher() {
+        document.getElementById('modalVoucher').classList.remove('hidden');
+    }
+    function tutupModalVoucher() {
+        document.getElementById('modalVoucher').classList.add('hidden');
+    }
+    function tutupModalPrint() {
+        document.getElementById('modalPrint').classList.add('hidden');
+    }
+
+    async function submitGenerateVoucher() {
+        const btn = document.querySelector('#modalVoucher button[onclick="submitGenerateVoucher()"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menginjeksi Kupon...';
+        }
+
+        const fd = new FormData();
+        fd.append('qty', document.getElementById('vQty').value);
+        fd.append('prefix', document.getElementById('vPrefix').value);
+        fd.append('custom_batch', document.getElementById('vCustomBatch').value);
+        fd.append('char_len', document.getElementById('vLen').value);
+        fd.append('char_type', document.getElementById('vType').value);
+        fd.append('mode', document.getElementById('vMode').value);
+        fd.append('profile', document.getElementById('vProfile').value);
+        fd.append('time_limit', document.getElementById('vTime').value);
+        fd.append('harga', document.getElementById('vHarga').value);
+
+        try {
+            const res = await fetch('api.php?action=generate_vouchers', { method: 'POST', body: fd });
+            const j = await res.json();
+            alert(j.message);
+            if (j.status === 'success') {
+                tutupModalVoucher();
+                tampilkanPreviewPrint(j.batch_id, j.vouchers);
+                await loadVoucherBatches();
+                await refreshData(false);
+            }
+        } catch (e) {
+            alert('Gagal menginjeksi voucher.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-bolt mr-1"></i> Injeksi ke Router & Simpan';
+            }
+        }
+    }
+
+    async function loadVoucherBatches() {
+        const res = await fetch('api.php?action=get_vouchers');
+        const j = await res.json();
+        const vouchers = j.data || [];
+
+        const batches = {};
+        vouchers.forEach(v => {
+            const bId = v.batch_id || 'DEFAULT';
+            if (!batches[bId]) {
+                batches[bId] = {
+                    batch_id: bId,
+                    profile: v.profile,
+                    time_limit: v.time_limit,
+                    harga: v.harga || 5000,
+                    qty: 0,
+                    items: []
+                };
+            }
+            batches[bId].qty++;
+            batches[bId].items.push(v);
+        });
+
+        voucherBatchCache = batches;
+        const list = Object.values(batches);
+
+        const cardVch = document.getElementById('cardsVoucherMobile');
+        if (cardVch) {
+            cardVch.innerHTML = '';
+            if (list.length === 0) {
+                cardVch.innerHTML = '<div class="p-6 text-center text-slate-500 text-xs">Belum ada voucher hotspot di MikroTik.</div>';
+            } else {
+                list.forEach(b => {
+                    const bAttr = escapeAttr(b.batch_id);
+                    const div = document.createElement('div');
+                    div.className = 'bg-slate-900 border border-slate-700/80 rounded-2xl p-2.5 space-y-2 text-xs';
+                    div.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <span class="font-mono font-bold text-amber-400 text-xs">${escapeHtml(b.batch_id)}</span>
+                            <span class="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-400">${escapeHtml(b.profile)}</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-slate-400 font-mono text-[10px]">${escapeHtml(b.time_limit || 'Tanpa Limit')}</span>
+                            <span class="font-bold text-emerald-400">Rp ${Number(b.harga).toLocaleString('id-ID')} / Kupon</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs pt-1 border-t border-slate-800">
+                            <span class="font-bold text-white font-mono text-[11px]">${b.qty} Kupon</span>
+                            <div class="flex gap-1.5">
+                                <button onclick="bukaPrintBatch('${bAttr}')" class="px-2.5 py-1 rounded-xl bg-slate-800 text-emerald-400 border border-slate-700 hover:bg-emerald-600 hover:text-white transition text-[10px] font-bold"><i class="fa-solid fa-print mr-1"></i> Print</button>
+                                <button onclick="hapusBatchVoucher('${bAttr}')" class="px-2.5 py-1 rounded-xl bg-slate-800 text-rose-400 border border-slate-700 hover:bg-rose-600 hover:text-white transition text-[10px] font-bold"><i class="fa-solid fa-trash mr-1"></i> Hapus</button>
+                            </div>
+                        </div>
+                    `;
+                    cardVch.appendChild(div);
+                });
+            }
+        }
+
+        const tb = document.getElementById('tbVoucherBatch');
+        if (tb) {
+            tb.innerHTML = '';
+            if (list.length === 0) {
+                tb.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-500">Belum ada voucher hotspot di MikroTik.</td></tr>';
+                return;
+            }
+            list.forEach(b => {
+                const bAttr = escapeAttr(b.batch_id);
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-700/30 transition';
+                tr.innerHTML = `
+                    <td class="p-3.5">
+                        <div class="font-mono font-bold text-amber-400">${escapeHtml(b.batch_id)}</div>
+                    </td>
+                    <td class="p-3.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400">${escapeHtml(b.profile)}</span>
+                        <div class="text-[10px] text-slate-400 mt-0.5 font-mono">${escapeHtml(b.time_limit || 'Tanpa Limit Durasi')}</div>
+                    </td>
+                    <td class="p-3.5 font-bold text-emerald-400 font-mono">Rp ${Number(b.harga).toLocaleString('id-ID')}</td>
+                    <td class="p-3.5 text-center font-bold text-white font-mono">${b.qty} Kupon</td>
+                    <td class="p-3.5 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button onclick="bukaPrintBatch('${bAttr}')" class="p-2 rounded-xl bg-slate-700 hover:bg-emerald-900/50 text-emerald-400" title="Preview & Print Kupon">
+                                <i class="fa-solid fa-print"></i>
+                            </button>
+                            <button onclick="hapusBatchVoucher('${bAttr}')" class="p-2 rounded-xl bg-slate-700 hover:bg-rose-900/50 text-rose-400" title="Hapus Batch">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tb.appendChild(tr);
+            });
+        }
+    }
+
+    function bukaPrintBatch(batchId) {
+        const b = voucherBatchCache[batchId];
+        if (!b) return alert('Data batch voucher tidak ditemukan.');
+        tampilkanPreviewPrint(b.batch_id, b.items);
+    }
+
+    function tampilkanPreviewPrint(batchId, vouchers) {
+        document.getElementById('printTitle').innerText = 'Lembar Voucher Grup: ' + batchId;
+        const container = document.getElementById('printContainer');
+        container.innerHTML = '';
+        (vouchers || []).forEach(v => {
+            const uAttr = escapeAttr(v.username);
+            const card = document.createElement('div');
+            card.className = 'bg-slate-800 border-2 border-dashed border-slate-600 rounded-2xl p-2.5 text-center space-y-1 relative shadow-sm';
+            card.innerHTML = `
+                <div class="text-[9px] uppercase tracking-wider font-extrabold text-blue-400 flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-wifi text-[8px]"></i> RTRW-NET HOTSPOT
+                </div>
+                <div class="bg-slate-900 py-1 px-2 rounded-xl border border-slate-700/80 my-1">
+                    <div class="text-[8px] text-slate-400 font-mono">KODE VOUCHER</div>
+                    <div class="font-mono font-black text-amber-400 text-sm tracking-wider select-all">${escapeHtml(v.username)}</div>
+                    ${v.password && v.password !== v.username ? `<div class="text-[8px] text-slate-300 font-mono">Pass: <b>${escapeHtml(v.password)}</b></div>` : ''}
+                </div>
+                <div class="flex justify-between items-center text-[9px] pt-0.5">
+                    <span class="text-slate-400 font-semibold">${escapeHtml(v.profile)}</span>
+                    <span class="text-emerald-400 font-extrabold font-mono">Rp ${Number(v.harga).toLocaleString('id-ID')}</span>
+                </div>
+                <div class="flex justify-center gap-1.5 pt-1.5 border-t border-slate-700/60 print:hidden">
+                    <button onclick="tambahWaktuVoucher('${uAttr}')" class="text-[9px] bg-slate-700 hover:bg-amber-600 text-amber-300 hover:text-white px-2 py-0.5 rounded font-bold" title="Tambah Waktu"><i class="fa-solid fa-clock-rotate-left mr-0.5"></i> +Waktu</button>
+                    <button onclick="hapusVoucherSingle('${uAttr}')" class="text-[9px] bg-slate-700 hover:bg-rose-600 text-rose-300 hover:text-white px-2 py-0.5 rounded font-bold" title="Hapus Kupon"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+        document.getElementById('modalPrint').classList.remove('hidden');
+    }
+
+    async function tambahWaktuVoucher(u) {
+        const extra = prompt(`Tambahkan waktu untuk voucher ${u}:\n(Contoh: 30m, 1h, 2h, 1d)`, '1h');
+        if (!extra) return;
+        const fd = new FormData();
+        fd.append('username', u);
+        fd.append('extra_time', extra);
+        const res = await fetch('api.php?action=add_voucher_uptime', { method: 'POST', body: fd });
+        const j = await res.json();
+        alert(j.message);
+        await loadVoucherBatches();
+    }
+
+    async function hapusVoucherSingle(u) {
+        if (!confirm(`Hapus kupon voucher ${u} dari MikroTik?`)) return;
+        const fd = new FormData();
+        fd.append('username', u);
+        const res = await fetch('api.php?action=delete_voucher_single', { method: 'POST', body: fd });
+        const j = await res.json();
+        alert(j.message);
+        await loadVoucherBatches();
+        tutupModalPrint();
+    }
+
+    async function hapusBatchVoucher(batchId) {
+        if (!confirm(`Hapus batch ${batchId}? Semua voucher di batch ini akan dibersihkan dari MikroTik.`)) return;
+        const fd = new FormData();
+        fd.append('batch_id', batchId);
+        const res = await fetch('api.php?action=delete_voucher_batch', { method: 'POST', body: fd });
+        const j = await res.json();
+        alert(j.message);
+        await loadVoucherBatches();
+        await refreshData(false);
+    }
+
+    // -------------------------------------------------------------
+    // 9. PENGATURAN SISTEM & GENERATOR PRESET
+    // -------------------------------------------------------------
+    function toggleManualTimeBox() {
+        const mode = document.getElementById('cfgTimeMode').value;
+        document.getElementById('wrapManualTime').classList.toggle('hidden', mode !== 'manual');
+    }
+
+    async function loadSettings() {
+        try {
+            const res = await fetch('api.php?action=get_settings');
+            const j = await res.json();
+            if (j.status === 'success') {
+                const s = j.settings;
+                document.getElementById('cfgIsolirMode').value = s.isolir_mode || 'DROP';
+                document.getElementById('cfgProxyPort').value = s.proxy_port || 8080;
+                document.getElementById('cfgHttpPort').value = s.landing_http_port || 80;
+                document.getElementById('cfgTimeMode').value = s.time_mode || 'auto';
+                document.getElementById('cfgTimeOffset').value = s.manual_time_diff || 0;
+                toggleManualTimeBox();
+            }
+            await loadNetworkHealth();
+        } catch (e) {}
+    }
+
+    async function loadNetworkHealth() {
+        try {
+            const res = await fetch('api.php?action=get_network_health');
+            const j = await res.json();
+            if (j.status !== 'success') return;
+
+            const r = j.resource || {};
+            const mb = (value) => value ? (Number(value) / 1048576).toFixed(1) + ' MB' : '-';
+            document.getElementById('networkHealthSummary').innerHTML =
+                `<div class="bg-slate-900/70 border border-slate-700 rounded-xl p-2"><span class="text-slate-400">Versi</span><b class="block text-white">${escapeHtml(r.version || '-')}</b></div>` +
+                `<div class="bg-slate-900/70 border border-slate-700 rounded-xl p-2"><span class="text-slate-400">CPU</span><b class="block text-emerald-400">${escapeHtml(r['cpu-load'] || 0)}%</b></div>` +
+                `<div class="bg-slate-900/70 border border-slate-700 rounded-xl p-2"><span class="text-slate-400">RAM Bebas</span><b class="block text-blue-400">${mb(r['free-memory'])}</b></div>` +
+                `<div class="bg-slate-900/70 border border-slate-700 rounded-xl p-2"><span class="text-slate-400">Uptime</span><b class="block text-amber-400">${escapeHtml(r.uptime || '-')}</b></div>`;
+
+            document.getElementById('networkInterfaces').innerHTML = (j.interfaces || []).map(i =>
+                `<div class="flex justify-between items-center gap-2 bg-slate-800/80 rounded-lg px-2 py-1.5">
+                    <span class="text-slate-200">${escapeHtml(i.name || '-')}</span>
+                    <button onclick="toggleInterfaceStatus('${escapeAttr(i.name || '')}', '${(i.disabled || 'false') === 'true' ? 'no' : 'yes'}')" class="${i.disabled === 'true' ? 'text-emerald-400' : 'text-rose-400'} font-bold">${i.disabled === 'true' ? 'Aktifkan' : 'Nonaktifkan'}</button>
+                </div>`
+            ).join('') || '<div class="text-slate-500">Tidak ada interface.</div>';
+
+            document.getElementById('networkActive').innerHTML = (j.active_connections || []).map(a =>
+                `<div class="flex justify-between items-center gap-2 bg-slate-800/80 rounded-lg px-2 py-1.5">
+                    <span><b class="text-slate-200">${escapeHtml(a.name || a.user || '-')}</b> <span class="text-slate-500">${escapeHtml(a.service)}</span></span>
+                    <button onclick="kickNetworkSession('${escapeAttr(a.name || a.user || '')}', '${escapeAttr(a.service)}')" class="text-rose-400 font-bold">Putus</button>
+                </div>`
+            ).join('') || '<div class="text-slate-500">Tidak ada sesi aktif.</div>';
+
+            document.getElementById('networkLeases').innerHTML = (j.dhcp_leases || []).slice(0, 100).map(l =>
+                `<div class="grid grid-cols-3 gap-2 border-b border-slate-700/60 py-1">
+                    <span class="text-slate-200">${escapeHtml(l.address || '-')}</span><span class="text-slate-400">${escapeHtml(l['mac-address'] || '-')}</span><span class="${l.status === 'bound' ? 'text-emerald-400' : 'text-slate-500'}">${escapeHtml(l.host_name || l.status || '-')}</span>
+                </div>`
+            ).join('') || '<div class="text-slate-500">Belum ada DHCP lease.</div>';
+        } catch (e) {
+            document.getElementById('networkHealthSummary').innerHTML = '<div class="text-rose-400 col-span-4">Gagal memuat health jaringan.</div>';
+        }
+    }
+
+    async function toggleInterfaceStatus(name, disabled) {
+        if (!confirm(`${disabled === 'yes' ? 'Nonaktifkan' : 'Aktifkan'} interface ${name}?`)) return;
+        const fd = new FormData();
+        fd.append('name', name);
+        fd.append('disabled', disabled);
+        const res = await fetch('api.php?action=set_interface_status', { method: 'POST', body: fd });
+        const j = await res.json();
+        alert(j.message);
+        await loadNetworkHealth();
+    }
+
+    async function kickNetworkSession(username, service) {
+        if (!username || !confirm(`Putuskan sesi ${username}?`)) return;
+        const fd = new FormData();
+        fd.append('username', username);
+        fd.append('service', service);
+        const res = await fetch('api.php?action=kick_active', { method: 'POST', body: fd });
+        const j = await res.json();
+        alert(j.message);
+        await loadNetworkHealth();
+    }
+
+    async function simpanPengaturanSistem() {
+        const fd = new FormData();
+        fd.append('isolir_mode', document.getElementById('cfgIsolirMode').value);
+        fd.append('proxy_port', document.getElementById('cfgProxyPort').value);
+        fd.append('landing_http_port', document.getElementById('cfgHttpPort').value);
+        fd.append('time_mode', document.getElementById('cfgTimeMode').value);
+        fd.append('manual_time_diff', document.getElementById('cfgTimeOffset').value);
+
+        try {
+            const res = await fetch('api.php?action=save_settings', { method: 'POST', body: fd });
+            const j = await res.json();
+            alert(j.message);
+            await checkRouter();
+            await refreshData(false);
+        } catch (e) {
+            alert('Gagal menyimpan pengaturan.');
+        }
+    }
+
+    async function bukaPresetModal(tipe) {
+        const res = await fetch('api.php?action=get_presets');
+        const j = await res.json();
+        const presetCode = (tipe === 'proxy') ? j.proxy_preset : j.voucher_preset;
+        const blob = new Blob([presetCode], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+    }
+
+    // -------------------------------------------------------------
+    // 10. CLIENT PORTAL & INISIALISASI
+    // -------------------------------------------------------------
+    async function cariTagihanClient() {
+        const q = document.getElementById('inpCari').value.trim();
+        if (!q) return alert('Masukkan ID Pelanggan atau WhatsApp!');
+        const fd = new FormData();
+        fd.append('query', q);
+        const res = await fetch('api.php?action=client_cek', { method: 'POST', body: fd });
+        const j = await res.json();
+        if (j.status === 'success') {
+            const p = j.pelanggan;
+            currentClientUsername = p.username;
+            document.getElementById('clNama').innerText = p.nama;
+            document.getElementById('clPaket').innerText = p.paket;
+            document.getElementById('clTempo').innerText = p.jatuh_tempo;
+            document.getElementById('clHarga').innerText = 'Rp ' + Number(p.harga).toLocaleString('id-ID');
+            const st = document.getElementById('clStatus');
+            st.innerText = p.status;
+            st.className = `font-bold px-2 py-0.5 rounded text-[10px] ${p.status === 'Aktif' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`;
+            document.getElementById('cardInvoice').classList.remove('hidden');
+        } else {
+            alert(j.message);
+        }
+    }
+
+    async function kirimKonfirmasiBayar() {
+        if (!confirm('Kirim konfirmasi pembayaran ke sistem? Admin akan memverifikasi dan membuka isolir internet.')) return;
+        alert('Konfirmasi pembayaran telah terkirim! Admin akan memeriksa pembayaran Anda.');
+    }
+
+    // -------------------------------------------------------------
+    // 11. SINKRONISASI PAKSA & MANUAL AUTO-ISOLIR SCHEDULER
+    // -------------------------------------------------------------
+    async function tarikDataRouter() {
+        const btn = document.querySelector('button[onclick="tarikDataRouter()"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Menyinkronkan...';
+        }
+        try {
+            const res = await fetch('api.php?action=dashboard_data&force=1');
+            const resJson = await res.json();
+            if (resJson.status === 'success') {
+                globalData = resJson.data;
+                renderDashboard();
+                await checkRouter();
+                alert('Data berhasil disinkronkan langsung dari MikroTik!');
+            } else {
+                alert(resJson.message || 'Gagal menyinkronkan data dari router.');
+            }
+        } catch (e) {
+            alert('Gagal menghubungi server backend saat sinkronisasi.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Sinkronisasi Live Router';
+            }
+        }
+    }
+
+    async function jalankanScheduler() {
+        if (!confirm('Jalankan pemeriksaan jatuh tempo & auto-isolir sekarang?')) return;
+        const btn = document.querySelector('button[onclick="jalankanScheduler()"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Memproses Auto-Isolir...';
+        }
+        try {
+            const res = await fetch('api.php?action=run_scheduler', { method: 'POST' });
+            const j = await res.json();
+            if (j.status === 'success') {
+                const list = (j.isolated_users && j.isolated_users.length > 0)
+                    ? '\nAkun terisolir: ' + j.isolated_users.join(', ')
+                    : '\nTidak ada akun melewati jatuh tempo.';
+                alert(`${j.message}\nTotal diisolir: ${j.total_isolated}${list}`);
+                await refreshData(false);
+            } else {
+                alert(j.message || 'Gagal menjalankan auto-isolir.');
+            }
+        } catch (e) {
+            alert('Gagal menghubungi router saat menjalankan scheduler.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-robot"></i> Jalankan Auto-Isolir';
+            }
+        }
+    }
+
+    updateLiveClock();
+    checkSession();
+    switchTab('dashboard');
+    </script>
+  </body>
+
+</html>
