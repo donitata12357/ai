@@ -9,6 +9,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 
     <style>
+    .hidden { display: none !important; }
     @media (max-width: 768px) {
       html { font-size: 11.5px; }
       .compact-mobile { font-size: 0.82rem !important; }
@@ -585,8 +586,12 @@
             <h2 class="text-base font-bold text-white flex items-center gap-2">
               <i class="fa-solid fa-sliders text-blue-400"></i> Pengaturan Billing & Sistem MikroTik
             </h2>
-            <p class="text-xs text-slate-400">Konfigurasi mode isolir, jam dinamis WIB, dan generator preset halaman</p>
+            <p class="text-xs text-slate-400">Kelola profile, bandwidth, mode isolir, waktu, dan preset halaman</p>
           </div>
+          <button onclick="switchTab('profiles')"
+            class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2 transition">
+            <i class="fa-solid fa-layer-group"></i> Profile & Bandwidth
+          </button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
