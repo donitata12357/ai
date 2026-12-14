@@ -61,6 +61,8 @@ $runtimeHash = substr(md5(__DIR__), 0, 8);
 $tempBaseDir = rtrim(sys_get_temp_dir(), '/\\');
 define('ACTIVE_ROUTER_FILE', $tempBaseDir . '/rtrw_active_router_' . $runtimeHash . '.json');
 define('CONFIRMATIONS_FILE', $tempBaseDir . '/rtrw_confirmations_' . $runtimeHash . '.json');
+define('PRESETS_FILE', $tempBaseDir . '/rtrw_presets_' . $runtimeHash . '.json');
+define('APP_OPERATIONS_FILE', $tempBaseDir . '/rtrw_operations_' . $runtimeHash . '.json');
 
 /**
  * Mengambil setelan aplikasi (Isolir, Waktu, Proxy Landing, Voucher Template).
@@ -94,6 +96,99 @@ function save_app_settings($newSettings) {
     $merged = array_merge($current, $newSettings);
     @file_put_contents(SETTINGS_FILE, json_encode($merged, JSON_PRETTY_PRINT), LOCK_EX);
     return $merged;
+}
+
+function default_app_presets() {
+    return [
+        'proxy' => <<<'HTML'
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Akses Internet Terisolir</title>
+<style>body{font:16px system-ui;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;box-sizing:border-box}.card{max-width:480px;padding:32px;border:1px solid #334155;border-radius:20px;background:#1e293b;text-align:center;box-shadow:0 12px 40px #0004}h1{color:#fbbf24}p{line-height:1.6}.button{display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:700}</style></head>
+<body><main class="card"><h1>Akses Internet Terisolir</h1><p>Layanan internet Anda sementara dibatasi karena tagihan belum dibayar. Silakan hubungi pengelola jaringan untuk informasi pembayaran dan aktivasi kembali.</p><a class="button" href="https://wa.me/">Hubungi Admin</a></main></body>
+</html>
+HTML,
+        'voucher' => <<<'HTML'
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voucher WiFi</title>
+<style>body{font:16px system-ui;background:#f1f5f9;color:#0f172a;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;box-sizing:border-box}.card{max-width:480px;width:100%;padding:32px;border-radius:20px;background:#fff;box-shadow:0 12px 40px #0f172a22;text-align:center}h1{color:#2563eb}input,button{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #cbd5e1}button{background:#2563eb;color:#fff;font-weight:700;cursor:pointer}</style></head>
+<body><main class="card"><h1>WiFi RTRW-Net</h1><p>Masukkan kode voucher untuk terhubung.</p><form action="$(link-login-only)" method="post"><input name="username" placeholder="Kode voucher" autocomplete="username" required><input name="password" type="password" placeholder="Password" autocomplete="current-password"><input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true"><button type="submit">Hubungkan</button></form></main></body>
+</html>
+HTML
+    ];
+}
+
+function get_app_presets() {
+    $defaults = default_app_presets();
+    if (!is_file(PRESETS_FILE)) return $defaults;
+    $raw = file_get_contents(PRESETS_FILE);
+    if ($raw === false) throw new RuntimeException('Gagal membaca file preset aplikasi.');
+    $saved = json_decode($raw, true);
+    if (!is_array($saved)) throw new RuntimeException('File preset aplikasi rusak atau bukan JSON yang valid.');
+    foreach (['proxy', 'voucher'] as $type) {
+        if (isset($saved[$type]) && is_string($saved[$type])) $defaults[$type] = $saved[$type];
+    }
+    return $defaults;
+}
+
+function save_app_presets($presets) {
+    $current = get_app_presets();
+    foreach (['proxy', 'voucher'] as $type) {
+        if (isset($presets[$type]) && is_string($presets[$type])) $current[$type] = $presets[$type];
+    }
+    $json = json_encode($current, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    if ($json === false || file_put_contents(PRESETS_FILE, $json, LOCK_EX) === false) {
+        throw new RuntimeException('Gagal menyimpan preset. Periksa izin tulis direktori temporary.');
+    }
+    @chmod(PRESETS_FILE, 0600);
+    return $current;
+}
+
+function get_app_operations() {
+    $defaults = ['audit' => [], 'payments' => [], 'tickets' => []];
+    if (!is_file(APP_OPERATIONS_FILE)) return $defaults;
+    $raw = file_get_contents(APP_OPERATIONS_FILE);
+    if ($raw === false) throw new RuntimeException('Gagal membaca data operasional aplikasi.');
+    $saved = json_decode($raw, true);
+    if (!is_array($saved)) throw new RuntimeException('Data operasional aplikasi rusak atau bukan JSON valid.');
+    foreach ($defaults as $key => $empty) {
+        if (isset($saved[$key]) && is_array($saved[$key])) $defaults[$key] = $saved[$key];
+    }
+    return $defaults;
+}
+
+function save_app_operations($operations) {
+    $json = json_encode($operations, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) throw new RuntimeException('Gagal mengodekan data operasional.');
+    $temp = tempnam(dirname(APP_OPERATIONS_FILE), 'rtrw-operations-');
+    if ($temp === false) throw new RuntimeException('Tidak dapat membuat file sementara untuk data operasional.');
+    if (file_put_contents($temp, $json, LOCK_EX) === false || !@rename($temp, APP_OPERATIONS_FILE)) {
+        @unlink($temp);
+        throw new RuntimeException('Gagal menyimpan data operasional. Periksa izin direktori temporary.');
+    }
+    @chmod(APP_OPERATIONS_FILE, 0600);
+    return $operations;
+}
+
+function append_app_audit($action, $details = []) {
+    $operations = get_app_operations();
+    $operations['audit'][] = [
+        'at' => date('Y-m-d H:i:s'),
+        'router' => get_active_router()['id'] ?? DEFAULT_ROUTER_ID,
+        'actor' => $_SESSION['operator_name'] ?? 'operator',
+        'action' => (string)$action,
+        'details' => $details
+    ];
+    $operations['audit'] = array_slice($operations['audit'], -1000);
+    save_app_operations($operations);
+}
+
+function append_app_payment($payment) {
+    $operations = get_app_operations();
+    $operations['payments'][] = $payment;
+    $operations['payments'] = array_slice($operations['payments'], -5000);
+    save_app_operations($operations);
 }
 
 /**

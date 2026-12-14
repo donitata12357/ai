@@ -287,31 +287,66 @@ class MikrotikAPI {
         return $rows;
     }
 
+    private function writeRouterFile($path, $contents) {
+        $files = $this->queryCustomerRows('/file/print', ['?name=' . $path]);
+        if ($files === false) return false;
+        $params = ['contents' => $contents];
+        if (!empty($files[0]['.id'])) {
+            $params['.id'] = $files[0]['.id'];
+            $ok = $this->executeCommand('/file/set', $params);
+        } else {
+            $params['name'] = $path;
+            $ok = $this->executeCommand('/file/add', $params);
+        }
+        if (!$ok && $this->lastError === '') {
+            $this->lastError = 'RouterOS gagal menyimpan file ' . $path . '.';
+        }
+        return $ok;
+    }
+
+    public function deployHotspotLoginTemplate($html) {
+        $servers = $this->queryCustomerRows('/ip/hotspot/print');
+        if ($servers === false) return false;
+        $profiles = $this->queryCustomerRows('/ip/hotspot/profile/print');
+        if ($profiles === false) return false;
+
+        $profileDirectories = [];
+        foreach ($profiles as $profile) {
+            if (!empty($profile['name'])) {
+                $profileDirectories[$profile['name']] = $profile['html-directory'] ?? 'hotspot';
+            }
+        }
+
+        $directories = [];
+        foreach ($servers as $server) {
+            $profileName = $server['profile'] ?? 'default';
+            $directory = $profileDirectories[$profileName] ?? 'hotspot';
+            $directory = trim((string)$directory, '/');
+            if ($directory === '' || preg_match('#^[a-zA-Z0-9._/-]+$#', $directory) !== 1 ||
+                preg_match('#(^|/)\.\.?(/|$)#', $directory) === 1) {
+                $this->lastError = 'Direktori HTML Hotspot tidak aman atau tidak didukung: ' . $directory;
+                return false;
+            }
+            $directories[$directory] = true;
+        }
+
+        if (!$directories) {
+            $this->lastError = 'Router belum memiliki Hotspot Server. Buat server Hotspot sebelum menerapkan halaman voucher.';
+            return false;
+        }
+
+        foreach (array_keys($directories) as $directory) {
+            if (!$this->writeRouterFile($directory . '/login.html', $html)) return false;
+        }
+        return true;
+    }
+
     public function findId($command, ...$queries) {
-        $this->write($command . '/print');
         $validQueries = array_values(array_filter($queries, function($q) {
             return !empty($q);
         }));
-
-        $count = count($validQueries);
-        foreach ($validQueries as $q) {
-            $this->write($q);
-        }
-
-        for ($i = 1; $i < $count; $i++) {
-            $this->write('?#&');
-        }
-
-        $this->write('=.proplist=.id');
-        $this->write('', true);
-
-        $res = $this->read();
-        foreach ($res as $line) {
-            if (strpos($line, '=.id=') === 0) {
-                return substr($line, 5);
-            }
-        }
-        return null;
+        $rows = $this->queryPrint($command . '/print', array_merge($validQueries, ['.proplist=.id']));
+        return $rows[0]['.id'] ?? null;
     }
 
     // =============================================================
@@ -781,62 +816,66 @@ class MikrotikAPI {
     // =============================================================
     public function setupIsolirFirewallRules($mode = 'DROP', $proxyPort = 8080) {
         $mode = strtoupper($mode);
+        $proxyPort = (int)$proxyPort;
+        if (!in_array($mode, ['DROP', 'PROXY'], true) || $proxyPort < 1 || $proxyPort > 65535) {
+            $this->lastError = 'Mode isolir atau port Web Proxy tidak valid.';
+            return false;
+        }
 
         if ($mode === 'DROP') {
             $filterId = $this->findId('/ip/firewall/filter', '?comment=RTRW_ISOLIR_DROP');
             if (!$filterId) {
-                $this->write('/ip/firewall/filter/add');
-                $this->write('=chain=forward');
-                $this->write('=src-address-list=ISOLIR');
-                $this->write('=action=drop');
-                $this->write('=comment=RTRW_ISOLIR_DROP');
-                $this->write('', true);
-                $this->read();
+                if (!$this->executeCommand('/ip/firewall/filter/add', [
+                    'chain' => 'forward',
+                    'src-address-list' => 'ISOLIR',
+                    'action' => 'drop',
+                    'comment' => 'RTRW_ISOLIR_DROP'
+                ])) return false;
+            } elseif (!$this->executeCommand('/ip/firewall/filter/set', [
+                '.id' => $filterId,
+                'disabled' => 'no'
+            ])) {
+                return false;
             }
 
             $natId = $this->findId('/ip/firewall/nat', '?comment=RTRW_ISOLIR_REDIRECT');
-            if ($natId) {
-                $this->write('/ip/firewall/nat/set');
-                $this->write('=.id=' . $natId);
-                $this->write('=disabled=yes');
-                $this->write('', true);
-                $this->read();
+            if ($natId && !$this->executeCommand('/ip/firewall/nat/set', [
+                '.id' => $natId,
+                'disabled' => 'yes'
+            ])) {
+                return false;
             }
         } elseif ($mode === 'PROXY') {
-            $this->write('/ip/proxy/set');
-            $this->write('=enabled=yes');
-            $this->write('=port=' . (int)$proxyPort);
-            $this->write('', true);
-            $this->read();
+            if (!$this->executeCommand('/ip/proxy/set', [
+                'enabled' => 'yes',
+                'port' => (string)$proxyPort
+            ])) return false;
 
             $natId = $this->findId('/ip/firewall/nat', '?comment=RTRW_ISOLIR_REDIRECT');
             if ($natId) {
-                $this->write('/ip/firewall/nat/set');
-                $this->write('=.id=' . $natId);
-                $this->write('=disabled=no');
-                $this->write('=to-ports=' . (int)$proxyPort);
-                $this->write('', true);
-                $this->read();
+                if (!$this->executeCommand('/ip/firewall/nat/set', [
+                    '.id' => $natId,
+                    'disabled' => 'no',
+                    'to-ports' => (string)$proxyPort
+                ])) return false;
             } else {
-                $this->write('/ip/firewall/nat/add');
-                $this->write('=chain=dstnat');
-                $this->write('=protocol=tcp');
-                $this->write('=dst-port=80');
-                $this->write('=src-address-list=ISOLIR');
-                $this->write('=action=redirect');
-                $this->write('=to-ports=' . (int)$proxyPort);
-                $this->write('=comment=RTRW_ISOLIR_REDIRECT');
-                $this->write('', true);
-                $this->read();
+                if (!$this->executeCommand('/ip/firewall/nat/add', [
+                    'chain' => 'dstnat',
+                    'protocol' => 'tcp',
+                    'dst-port' => '80',
+                    'src-address-list' => 'ISOLIR',
+                    'action' => 'redirect',
+                    'to-ports' => (string)$proxyPort,
+                    'comment' => 'RTRW_ISOLIR_REDIRECT'
+                ])) return false;
             }
 
             $filterId = $this->findId('/ip/firewall/filter', '?comment=RTRW_ISOLIR_DROP');
-            if ($filterId) {
-                $this->write('/ip/firewall/filter/set');
-                $this->write('=.id=' . $filterId);
-                $this->write('=disabled=yes');
-                $this->write('', true);
-                $this->read();
+            if ($filterId && !$this->executeCommand('/ip/firewall/filter/set', [
+                '.id' => $filterId,
+                'disabled' => 'yes'
+            ])) {
+                return false;
             }
         }
         return true;

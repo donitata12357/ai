@@ -36,6 +36,22 @@ function api_require_post() {
     }
 }
 
+function api_require_router_session() {
+    $router = get_active_router();
+    if (empty($router['connected'])) {
+        api_response('error', ['message' => 'Hubungkan router untuk mengakses data operasional.'], 401);
+    }
+}
+
+function api_audit_warning($action, $details = []) {
+    try {
+        append_app_audit($action, $details);
+        return '';
+    } catch (Throwable $error) {
+        return 'Perubahan berhasil dilakukan, tetapi audit log gagal disimpan: ' . $error->getMessage();
+    }
+}
+
 function api_rate_limit_valid($rateLimit) {
     return $rateLimit === '' || preg_match('/^\d+(?:\.\d+)?[kKmMgG]?\/\d+(?:\.\d+)?[kKmMgG]?$/', $rateLimit) === 1;
 }
@@ -144,7 +160,8 @@ if ($action === 'save_profile') {
     $error = $mk->getLastError();
     $mk->disconnect();
     if (!$ok) api_response('error', ['message' => $error ?: 'Gagal menyimpan profile di MikroTik.'], 422);
-    api_response('success', ['message' => 'Profile berhasil disimpan di MikroTik.']);
+    $warning = api_audit_warning('profile_saved', ['service' => $service, 'name' => $name]);
+    api_response('success', ['message' => 'Profile berhasil disimpan di MikroTik.', 'warning' => $warning]);
 }
 
 if ($action === 'delete_profile') {
@@ -156,7 +173,8 @@ if ($action === 'delete_profile') {
     $error = $mk->getLastError();
     $mk->disconnect();
     if (!$ok) api_response('error', ['message' => $error ?: 'Gagal menghapus profile dari MikroTik.'], 422);
-    api_response('success', ['message' => 'Profile berhasil dihapus dari MikroTik.']);
+    $warning = api_audit_warning('profile_deleted', ['service' => $service, 'profile_id' => $profileId]);
+    api_response('success', ['message' => 'Profile berhasil dihapus dari MikroTik.', 'warning' => $warning]);
 }
 
 if ($action === 'save_user') {
@@ -229,7 +247,13 @@ if ($action === 'save_user') {
     $error = $mk->getLastError();
     $mk->disconnect();
     if (!$ok) api_response('error', ['message' => $error ?: 'Gagal menyimpan akun ke MikroTik.'], 502);
-    api_response('success', ['message' => 'Akun berhasil disimpan dan disinkronkan ke MikroTik.']);
+    $warning = api_audit_warning('customer_saved', [
+        'username' => $username,
+        'service' => $service,
+        'profile' => $profile,
+        'status' => $accountStatus
+    ]);
+    api_response('success', ['message' => 'Akun berhasil disimpan dan disinkronkan ke MikroTik.', 'warning' => $warning]);
 }
 
 if ($action === 'toggle_isolir') {
@@ -255,7 +279,12 @@ if ($action === 'toggle_isolir') {
     $error = $mk->getLastError();
     $mk->disconnect();
     if (!$ok) api_response('error', ['message' => $error ?: 'Gagal mengubah status akun.'], 502);
-    api_response('success', ['new_status' => $customer['status'], 'message' => 'Status akun berhasil diperbarui.']);
+    $warning = api_audit_warning('customer_status_changed', [
+        'username' => $username,
+        'service' => $service,
+        'status' => $customer['status']
+    ]);
+    api_response('success', ['new_status' => $customer['status'], 'message' => 'Status akun berhasil diperbarui.', 'warning' => $warning]);
 }
 
 if ($action === 'delete_user') {
@@ -280,7 +309,8 @@ if ($action === 'delete_user') {
     $error = $mk->getLastError();
     $mk->disconnect();
     if (!$ok) api_response('error', ['message' => $error ?: 'Gagal menghapus akun dari MikroTik.'], 502);
-    api_response('success', ['message' => 'Akun berhasil dihapus dari MikroTik.']);
+    $warning = api_audit_warning('customer_deleted', ['username' => $username, 'service' => $service]);
+    api_response('success', ['message' => 'Akun berhasil dihapus dari MikroTik.', 'warning' => $warning]);
 }
 
 if ($action === 'generate_vouchers') {
@@ -492,6 +522,166 @@ if ($action === 'get_network_health') {
     ]);
 }
 
+if ($action === 'get_operations') {
+    api_require_router_session();
+    try {
+        $operations = get_app_operations();
+    } catch (Throwable $error) {
+        api_response('error', ['message' => $error->getMessage()], 500);
+    }
+    $paymentSummary = ['count' => count($operations['payments']), 'total' => 0, 'by_month' => []];
+    foreach ($operations['payments'] as $payment) {
+        $amount = (int)($payment['amount'] ?? 0);
+        $month = substr((string)($payment['at'] ?? ''), 0, 7);
+        $paymentSummary['total'] += $amount;
+        if ($month !== '') {
+            $paymentSummary['by_month'][$month] = ($paymentSummary['by_month'][$month] ?? 0) + $amount;
+        }
+    }
+    api_response('success', [
+        'audit' => array_reverse(array_slice($operations['audit'], -200)),
+        'payments' => array_reverse(array_slice($operations['payments'], -5000)),
+        'payment_summary' => $paymentSummary,
+        'tickets' => array_reverse($operations['tickets'])
+    ]);
+}
+
+if ($action === 'create_ticket') {
+    api_require_post();
+    api_require_router_session();
+    $customer = trim((string)($_POST['username'] ?? ''));
+    $subject = trim((string)($_POST['subject'] ?? ''));
+    $description = trim((string)($_POST['description'] ?? ''));
+    $priority = (string)($_POST['priority'] ?? 'normal');
+    if ($subject === '' || strlen($subject) > 120 || $description === '' || strlen($description) > 2000 ||
+        strlen($customer) > 64 || preg_match('/[\r\n]/', $customer) ||
+        !in_array($priority, ['low', 'normal', 'high', 'urgent'], true)) {
+        api_response('error', ['message' => 'Judul, isi tiket, atau prioritas tidak valid.'], 422);
+    }
+    try {
+        $operations = get_app_operations();
+        $ticket = [
+            'id' => 'TKT-' . strtoupper(bin2hex(random_bytes(4))),
+            'username' => $customer,
+            'subject' => $subject,
+            'description' => $description,
+            'priority' => $priority,
+            'status' => 'Open',
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s')
+        ];
+        $operations['tickets'][] = $ticket;
+        $operations['tickets'] = array_slice($operations['tickets'], -1000);
+        save_app_operations($operations);
+    } catch (Throwable $error) {
+        api_response('error', ['message' => $error->getMessage()], 500);
+    }
+    api_response('success', ['message' => 'Tiket berhasil dicatat.', 'ticket' => $ticket]);
+}
+
+if ($action === 'update_ticket') {
+    api_require_post();
+    api_require_router_session();
+    $ticketId = trim((string)($_POST['id'] ?? ''));
+    $status = (string)($_POST['status'] ?? '');
+    $assignee = trim((string)($_POST['assignee'] ?? ''));
+    if ($ticketId === '' || !in_array($status, ['Open', 'In Progress', 'Resolved'], true) || strlen($assignee) > 100) {
+        api_response('error', ['message' => 'Perubahan tiket tidak valid.'], 422);
+    }
+    try {
+        $operations = get_app_operations();
+        $found = false;
+        foreach ($operations['tickets'] as &$ticket) {
+            if (($ticket['id'] ?? '') !== $ticketId) continue;
+            $ticket['status'] = $status;
+            $ticket['assignee'] = $assignee;
+            $ticket['updated_at'] = date('Y-m-d H:i:s');
+            $found = true;
+            break;
+        }
+        unset($ticket);
+        if (!$found) api_response('error', ['message' => 'Tiket tidak ditemukan.'], 404);
+        save_app_operations($operations);
+    } catch (Throwable $error) {
+        api_response('error', ['message' => $error->getMessage()], 500);
+    }
+    $warning = api_audit_warning('ticket_updated', ['id' => $ticketId, 'status' => $status, 'assignee' => $assignee]);
+    api_response('success', ['message' => 'Tiket berhasil diperbarui.', 'warning' => $warning]);
+}
+
+if ($action === 'export_backup') {
+    api_require_router_session();
+    try {
+        $backup = [
+            'format' => 'rtrw-billing-backup',
+            'version' => 1,
+            'created_at' => date(DATE_ATOM),
+            'settings' => get_app_settings(),
+            'presets' => get_app_presets(),
+            'operations' => get_app_operations()
+        ];
+    } catch (Throwable $error) {
+        api_response('error', ['message' => 'Gagal menyiapkan backup: ' . $error->getMessage()], 500);
+    }
+    api_response('success', ['backup' => $backup]);
+}
+
+if ($action === 'restore_backup') {
+    api_require_post();
+    api_require_router_session();
+    $raw = (string)($_POST['backup'] ?? '');
+    if (strlen($raw) > 5 * 1024 * 1024) api_response('error', ['message' => 'Backup melebihi batas 5 MB.'], 413);
+    $backup = json_decode($raw, true);
+    if (!is_array($backup) || ($backup['format'] ?? '') !== 'rtrw-billing-backup' ||
+        (int)($backup['version'] ?? 0) !== 1 || !is_array($backup['settings'] ?? null) ||
+        !is_array($backup['presets'] ?? null) || !is_array($backup['operations'] ?? null)) {
+        api_response('error', ['message' => 'Format backup tidak dikenali atau file rusak.'], 422);
+    }
+    $settings = array_intersect_key($backup['settings'], array_flip([
+        'isolir_mode', 'proxy_port', 'landing_http_port', 'time_mode', 'manual_time_diff',
+        'auto_isolir', 'grace_days'
+    ]));
+    if ((isset($settings['isolir_mode']) && !in_array($settings['isolir_mode'], ['DROP', 'PROXY'], true)) ||
+        (isset($settings['time_mode']) && !in_array($settings['time_mode'], ['auto', 'manual'], true)) ||
+        (isset($settings['proxy_port']) && (filter_var($settings['proxy_port'], FILTER_VALIDATE_INT) === false ||
+            (int)$settings['proxy_port'] < 1 || (int)$settings['proxy_port'] > 65535)) ||
+        (isset($settings['landing_http_port']) && (filter_var($settings['landing_http_port'], FILTER_VALIDATE_INT) === false ||
+            (int)$settings['landing_http_port'] < 1 || (int)$settings['landing_http_port'] > 65535)) ||
+        (isset($settings['manual_time_diff']) && filter_var($settings['manual_time_diff'], FILTER_VALIDATE_INT) === false) ||
+        (isset($settings['grace_days']) && (filter_var($settings['grace_days'], FILTER_VALIDATE_INT) === false ||
+            (int)$settings['grace_days'] < 0 || (int)$settings['grace_days'] > 365))) {
+        api_response('error', ['message' => 'Setelan pada backup berada di luar nilai yang diizinkan.'], 422);
+    }
+    $presets = [];
+    foreach (['proxy', 'voucher'] as $type) {
+        if (!isset($backup['presets'][$type]) || !is_string($backup['presets'][$type]) ||
+            strlen($backup['presets'][$type]) > 49152) {
+            api_response('error', ['message' => 'Preset ' . $type . ' pada backup tidak valid.'], 422);
+        }
+        $presets[$type] = $backup['presets'][$type];
+    }
+    $operations = $backup['operations'];
+    foreach (['audit', 'payments', 'tickets'] as $key) {
+        if (!isset($operations[$key]) || !is_array($operations[$key])) {
+            api_response('error', ['message' => 'Data ' . $key . ' di backup tidak valid.'], 422);
+        }
+    }
+    $operations = [
+        'audit' => array_slice($operations['audit'], -1000),
+        'payments' => array_slice($operations['payments'], -5000),
+        'tickets' => array_slice($operations['tickets'], -1000)
+    ];
+    try {
+        save_app_settings($settings);
+        save_app_presets($presets);
+        save_app_operations($operations);
+        append_app_audit('backup_restored', ['created_at' => $backup['created_at'] ?? 'unknown']);
+    } catch (Throwable $error) {
+        api_response('error', ['message' => 'Pemulihan tidak lengkap: ' . $error->getMessage()], 500);
+    }
+    api_response('success', ['message' => 'Setelan, preset, audit log, pembayaran, dan tiket berhasil dipulihkan. Kredensial router tidak diubah.']);
+}
+
 if ($action === 'set_interface_status') {
     api_require_post();
     $name = trim((string)($_POST['name'] ?? ''));
@@ -523,13 +713,76 @@ if ($action === 'kick_active') {
 }
 
 if ($action === 'get_presets') {
-    $proxyPreset = <<<'HTML'
-<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Akses Internet Terisolir</title><style>body{font:16px system-ui;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0}.card{max-width:480px;padding:32px;border:1px solid #334155;border-radius:20px;background:#1e293b;text-align:center}h1{color:#fbbf24}p{line-height:1.6}</style><main class="card"><h1>Akses Internet Terisolir</h1><p>Layanan internet Anda sementara dibatasi karena tagihan belum dibayar. Silakan hubungi pengelola jaringan untuk informasi pembayaran dan aktivasi kembali.</p></main></html>
-HTML;
-    $voucherPreset = <<<'HTML'
-<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voucher WiFi</title><style>body{font:16px system-ui;background:#f1f5f9;color:#0f172a;display:grid;place-items:center;min-height:100vh;margin:0}.card{max-width:480px;padding:32px;border-radius:20px;background:#fff;box-shadow:0 12px 40px #0f172a22;text-align:center}h1{color:#2563eb}input,button{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #cbd5e1}button{background:#2563eb;color:#fff;font-weight:700}</style><main class="card"><h1>WiFi RTRW-Net</h1><form action="$(link-login-only)" method="post"><input name="username" placeholder="Kode voucher" required><input name="password" placeholder="Password"><input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true"><button type="submit">Hubungkan</button></form></main></html>
-HTML;
-    api_response('success', ['proxy_preset' => $proxyPreset, 'voucher_preset' => $voucherPreset]);
+    try {
+        $presets = get_app_presets();
+    } catch (Throwable $error) {
+        api_response('error', ['message' => $error->getMessage()], 500);
+    }
+    api_response('success', [
+        'proxy_preset' => $presets['proxy'],
+        'voucher_preset' => $presets['voucher']
+    ]);
+}
+
+if ($action === 'save_presets') {
+    api_require_post();
+    $type = (string)($_POST['type'] ?? '');
+    $html = (string)($_POST['html'] ?? '');
+    if (!in_array($type, ['proxy', 'voucher'], true) || trim($html) === '' || strlen($html) > 49152) {
+        api_response('error', ['message' => 'Preset tidak valid atau melebihi batas 48 KB.'], 422);
+    }
+    try {
+        $presets = save_app_presets([$type => $html]);
+    } catch (Throwable $error) {
+        api_response('error', ['message' => $error->getMessage()], 500);
+    }
+    api_response('success', ['message' => 'Preset berhasil disimpan.', 'preset' => $presets[$type]]);
+}
+
+if ($action === 'apply_preset') {
+    api_require_post();
+    $type = (string)($_POST['type'] ?? '');
+    $html = (string)($_POST['html'] ?? '');
+    if (!in_array($type, ['proxy', 'voucher'], true) || trim($html) === '' || strlen($html) > 49152) {
+        api_response('error', ['message' => 'Preset tidak valid atau melebihi batas 48 KB.'], 422);
+    }
+
+    if ($type === 'voucher' &&
+        (strpos($html, '$(link-login-only)') === false ||
+            preg_match('/<input\b[^>]*\bname\s*=\s*["\']username["\']/i', $html) !== 1)) {
+        api_response('error', ['message' => 'Halaman voucher harus menyertakan $(link-login-only) dan field input username.'], 422);
+    }
+
+    $mk = api_connect_router();
+    if ($type === 'voucher') {
+        $ok = $mk->deployHotspotLoginTemplate($html);
+        $error = $mk->getLastError();
+        $mk->disconnect();
+        if (!$ok) api_response('error', ['message' => $error ?: 'Gagal mengirim login.html ke direktori Hotspot MikroTik.'], 502);
+        try {
+            save_app_presets(['voucher' => $html]);
+        } catch (Throwable $saveError) {
+            api_response('error', ['message' => 'Halaman telah dikirim ke router, tetapi preset gagal disimpan di aplikasi: ' . $saveError->getMessage()], 500);
+        }
+        api_response('success', ['message' => 'Halaman voucher diterapkan ke direktori login Hotspot MikroTik dan preset disimpan.']);
+    }
+
+    $settings = get_app_settings();
+    $proxyPort = (int)($settings['proxy_port'] ?? 8080);
+    $ok = $mk->setupIsolirFirewallRules('PROXY', $proxyPort);
+    $error = $mk->getLastError();
+    $mk->disconnect();
+    if (!$ok) api_response('error', ['message' => $error ?: 'Gagal mengaktifkan redirect isolir ke Web Proxy MikroTik.'], 502);
+    $settings['isolir_mode'] = 'PROXY';
+    save_app_settings($settings);
+    try {
+        save_app_presets(['proxy' => $html]);
+    } catch (Throwable $saveError) {
+        api_response('error', ['message' => 'Mode proxy telah diterapkan, tetapi preset gagal disimpan di aplikasi: ' . $saveError->getMessage()], 500);
+    }
+    api_response('success', [
+        'message' => 'Mode Web Proxy dan redirect isolir diterapkan. Catatan: Web Proxy bawaan RouterOS tidak dapat menyajikan HTML kustom; preset disimpan untuk pratinjau/ekspor, dan perlu web server yang dapat dijangkau pelanggan untuk menampilkan halaman tersebut.'
+    ]);
 }
 
 if ($action === 'client_cek') {
@@ -564,6 +817,24 @@ if ($action === 'confirm_payment') {
     $error = $mk->getLastError();
     $mk->disconnect();
     if (!$ok) api_response('error', ['message' => $error ?: 'Gagal mengaktifkan kembali akun pelanggan.'], 502);
+    try {
+        append_app_payment([
+            'at' => date('Y-m-d H:i:s'),
+            'username' => $username,
+            'service' => $customer['tipe_layanan'],
+            'amount' => (int)($customer['harga'] ?? 0),
+            'method' => 'manual',
+            'new_due_date' => $customer['jatuh_tempo']
+        ]);
+        append_app_audit('payment_confirmed', [
+            'username' => $username,
+            'service' => $customer['tipe_layanan'],
+            'amount' => (int)($customer['harga'] ?? 0),
+            'new_due_date' => $customer['jatuh_tempo']
+        ]);
+    } catch (Throwable $storageError) {
+        api_response('error', ['message' => 'Pembayaran berhasil diterapkan ke router, tetapi riwayat lokal gagal disimpan: ' . $storageError->getMessage()], 500);
+    }
     api_response('success', ['message' => "Pembayaran {$username} dikonfirmasi. Tempo diperpanjang sampai {$customer['jatuh_tempo']}."]);
 }
 

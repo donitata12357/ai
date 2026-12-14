@@ -223,6 +223,7 @@
                 class="bg-amber-600/20 hover:bg-amber-600 border border-amber-500/40 text-amber-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition shadow-sm">
                 <i class="fa-solid fa-robot"></i> Jalankan Auto-Isolir
               </button>
+              <span id="lastSyncAt" class="ml-auto text-[9px] text-slate-500 font-mono">Sinkronisasi belum dicatat</span>
             </div>
           </div>
 
@@ -280,9 +281,17 @@
             </h2>
             <p class="text-[11px] sm:text-xs text-slate-400">Kelola akun, batas bandwidth, perpanjangan, dan status isolir</p>
           </div>
-          <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button type="button" onclick="exportPelangganCsv()"
+              class="flex-1 sm:flex-none bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/30 text-emerald-300 hover:text-white text-xs font-bold px-3 py-2.5 rounded-xl transition">
+              <i class="fa-solid fa-file-csv mr-1"></i> Ekspor CSV
+            </button>
+            <label class="flex-1 sm:flex-none text-center bg-slate-700 hover:bg-slate-600 border border-slate-600 text-slate-200 text-xs font-bold px-3 py-2.5 rounded-xl cursor-pointer transition">
+              <i class="fa-solid fa-file-import mr-1"></i> Impor CSV
+              <input type="file" accept=".csv,text/csv" class="hidden" onchange="importPelangganCsv(this.files[0]); this.value='';">
+            </label>
             <button onclick="bukaModalUser()"
-              class="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition">
+              class="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition">
               <i class="fa-solid fa-user-plus"></i> Tambah Pelanggan
             </button>
           </div>
@@ -682,23 +691,44 @@
           </div>
         </div>
 
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-sm">
+          <div>
+            <h3 class="text-sm font-bold text-white"><i class="fa-solid fa-box-archive text-emerald-400 mr-1"></i> Data Operasional & Backup</h3>
+            <p class="text-[10px] text-slate-400 mt-1">Audit perubahan, pembayaran yang dikonfirmasi, tiket teknisi, dan backup setelan aplikasi. Data lokal bukan pengganti backup konfigurasi RouterOS.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="lihatDataOperasional('audit')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Riwayat perubahan</button>
+            <button type="button" onclick="lihatDataOperasional('payments')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Riwayat pembayaran</button>
+            <button type="button" onclick="lihatDataOperasional('tickets')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Tiket gangguan</button>
+            <button type="button" onclick="buatTiketGangguan()" class="bg-amber-600/20 border border-amber-500/30 text-amber-200 px-3 py-2 rounded-lg text-[11px] font-bold">Catat tiket</button>
+            <button type="button" onclick="unduhBackupAplikasi()" class="bg-emerald-600/20 border border-emerald-500/30 text-emerald-200 px-3 py-2 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-download mr-1"></i>Unduh backup</button>
+            <label class="bg-rose-600/20 border border-rose-500/30 text-rose-200 px-3 py-2 rounded-lg text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-rotate-left mr-1"></i>Pulihkan backup
+              <input type="file" accept=".json,application/json" class="hidden" onchange="pulihkanBackupAplikasi(this.files[0]); this.value='';">
+            </label>
+          </div>
+        </div>
+
         <!-- Kartu 4: Generator Preset Halaman Isolir & Voucher -->
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-sm">
           <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
             <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> Generator Preset Template Halaman
           </h3>
-          <p class="text-[11px] text-slate-400">Hasilkan preset template instan jika router belum memiliki landing page isolir
-            atau template voucher.</p>
+          <p class="text-[11px] text-slate-400">Edit HTML, lihat pratinjau aman, simpan preset, unduh sebagai HTML/JSON, atau unggah preset untuk digunakan kembali.</p>
           <div class="flex flex-wrap gap-2 pt-1">
             <button onclick="bukaPresetModal('proxy')"
               class="bg-rose-600/20 hover:bg-rose-600 border border-rose-500/30 text-rose-300 hover:text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
-              <i class="fa-solid fa-file-code"></i> Buat Preset Landing Proxy Isolir
+              <i class="fa-solid fa-file-code"></i> Edit Preset Proxy Isolir
             </button>
             <button onclick="bukaPresetModal('voucher')"
               class="bg-amber-600/20 hover:bg-amber-600 border border-amber-500/30 text-amber-300 hover:text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
-              <i class="fa-solid fa-ticket"></i> Buat Preset Hotspot Login Voucher
+              <i class="fa-solid fa-ticket"></i> Edit Halaman Voucher
             </button>
+            <label class="bg-slate-700 hover:bg-slate-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition">
+              <i class="fa-solid fa-upload mr-1"></i> Unggah preset
+              <input type="file" accept=".json,.html,.htm,application/json,text/html" class="hidden" onchange="importPresetFile(this.files[0]); this.value='';">
+            </label>
           </div>
+          <p id="presetStatus" class="hidden text-[10px] rounded-lg px-3 py-2"></p>
         </div>
 
         <button onclick="simpanPengaturanSistem()"
@@ -708,6 +738,70 @@
       </div>
 
     </main>
+
+    <div id="modalPresetEditor" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-6xl max-h-[94vh] overflow-y-auto p-4 sm:p-5 space-y-3 shadow-2xl">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-700 pb-3">
+          <div>
+            <h3 id="presetEditorTitle" class="font-bold text-white text-sm">Edit preset</h3>
+            <p class="text-[10px] text-slate-400 mt-1">Pratinjau dijalankan dalam frame terisolasi dan tidak menjalankan JavaScript preset.</p>
+          </div>
+          <button type="button" onclick="tutupPresetModal()" class="text-slate-400 hover:text-white text-lg" aria-label="Tutup editor"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="space-y-2">
+            <label for="presetHtmlEditor" class="text-xs text-slate-300 font-semibold">Kode HTML</label>
+            <textarea id="presetHtmlEditor" spellcheck="false" oninput="refreshPresetPreview()" class="w-full min-h-[48vh] bg-slate-950 border border-slate-700 rounded-xl p-3 text-[11px] leading-relaxed text-emerald-200 font-mono resize-y"></textarea>
+          </div>
+          <div class="space-y-2">
+            <div class="text-xs text-slate-300 font-semibold">Pratinjau</div>
+            <iframe id="presetPreviewFrame" title="Pratinjau halaman preset" sandbox="" class="w-full h-[48vh] bg-white rounded-xl border border-slate-600"></iframe>
+          </div>
+        </div>
+
+        <div id="modalCsvImport" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+          <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-white text-sm">Pratinjau Impor Pelanggan CSV</h3>
+                <p id="csvImportSummary" class="text-[10px] text-slate-400 mt-1"></p>
+              </div>
+              <button type="button" onclick="tutupCsvImport()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-700">
+              <table class="w-full text-left text-[10px]">
+                <thead class="bg-slate-900 text-slate-400"><tr><th class="p-2">Tipe</th><th class="p-2">Username</th><th class="p-2">Nama</th><th class="p-2">Profile</th><th class="p-2">Tarif</th></tr></thead>
+                <tbody id="csvImportPreview" class="divide-y divide-slate-700"></tbody>
+              </table>
+            </div>
+            <p class="text-[10px] text-amber-200">Baris diproses satu per satu ke router. Baris yang gagal dilaporkan; baris yang sudah berhasil tidak dibatalkan otomatis. Maksimal 200 akun per impor.</p>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="tutupCsvImport()" class="bg-slate-700 text-white rounded-lg px-3 py-2 text-xs">Batal</button>
+              <button type="button" id="btnCommitCsvImport" onclick="commitCsvImport()" class="bg-blue-600 hover:bg-blue-500 text-white rounded-lg px-3 py-2 text-xs font-bold">Impor ke MikroTik</button>
+            </div>
+            <pre id="csvImportResult" class="hidden whitespace-pre-wrap text-[10px] rounded-lg bg-slate-900 p-3 text-slate-200"></pre>
+          </div>
+        </div>
+
+        <div id="modalOperations" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+          <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-4 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+              <h3 id="operationsTitle" class="font-bold text-white text-sm">Riwayat Operasional</h3>
+              <button type="button" onclick="document.getElementById('modalOperations').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="operationsList" class="space-y-2 text-[10px]"></div>
+          </div>
+        </div>
+        <div id="presetApplyNotice" class="rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 p-3 text-[10px] leading-relaxed"></div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="simpanPreset()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-floppy-disk mr-1"></i>Simpan preset</button>
+          <button type="button" onclick="unduhPreset('html')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-download mr-1"></i>Unduh HTML</button>
+          <button type="button" onclick="unduhPreset('json')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Ekspor JSON</button>
+          <button type="button" onclick="terapkanPreset()" class="ml-auto bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-router mr-1"></i>Terapkan</button>
+          <button type="button" onclick="tutupPresetModal()" class="bg-slate-900 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-xs font-bold">Tutup</button>
+        </div>
+      </div>
+    </div>
 
     <!-- FLOATING BOTTOM NAVIGATION BAR (KHUSUS ANDROID / MOBILE) -->
     <nav
@@ -1636,6 +1730,8 @@
             }
             globalData = resJson.data || {};
             renderDashboard();
+            const syncedAt = document.getElementById('lastSyncAt');
+            if (syncedAt) syncedAt.textContent = `Sinkron terakhir: ${new Date().toLocaleString('id-ID')}`;
             const count = Number(globalData.total_user || 0);
             setDashboardDataNotice(count === 0
                 ? 'Sinkronisasi berhasil, tetapi tidak ada akun pelanggan yang ditemukan pada router ini. Pastikan router yang dipilih benar dan akun tersedia di PPP Secret, Hotspot User, atau daftar pelanggan yang dikelola aplikasi.'
@@ -1788,7 +1884,7 @@
                                     ${isLegacy ? '<span class="px-1 py-0.2 bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[8px] rounded font-bold">Butuh Setup</span>' : ''}
                                 </div>
                                 <div class="text-[10px] text-slate-400 font-mono mt-0.5 truncate">${escapeHtml(p.username)} | ${escapeHtml(subInfo)}</div>
-                                ${p.alamat ? `<div class="text-[9px] text-slate-400 truncate mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-0.5"></i> ${escapeHtml(p.alamat)}</div>` : ''}
+                                ${p.alamat ? `<div class="text-[9px] text-slate-400 truncate mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-0.5"></i> ${escapeHtml(p.alamat)} <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.alamat)}" target="_blank" rel="noopener noreferrer" class="text-blue-300 underline">Peta</a></div>` : ''}
                             </div>
                             <span class="px-2 py-0.5 rounded text-[9px] font-bold shrink-0 ${isAktif ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}">
                                 ${escapeHtml(p.status)}
@@ -1847,7 +1943,7 @@
                                 ${isLegacy ? '<span class="px-1.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] rounded font-bold">Butuh Setup</span>' : ''}
                             </div>
                             <div class="text-[10px] text-slate-400">${escapeHtml(p.whatsapp || '-')} (${escapeHtml(p.id)})</div>
-                            ${p.alamat ? `<div class="text-[10px] text-slate-400 mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${escapeHtml(p.alamat)}</div>` : ''}
+                            ${p.alamat ? `<div class="text-[10px] text-slate-400 mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${escapeHtml(p.alamat)} <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.alamat)}" target="_blank" rel="noopener noreferrer" class="text-blue-300 underline">Peta</a></div>` : ''}
                         </td>
                         <td class="p-3 font-mono text-[11px] text-slate-300">
                             <div class="font-bold text-slate-200">${escapeHtml(p.username)}</div>
@@ -1990,6 +2086,174 @@
                 });
             }
         }
+    }
+
+    // -------------------------------------------------------------
+    // PERTUKARAN DATA PELANGGAN CSV
+    // -------------------------------------------------------------
+    function csvCell(value) {
+        let text = String(value ?? '');
+        if (/^[\s]*[=+\-@]/.test(text)) text = "'" + text;
+        return '"' + text.replace(/"/g, '""') + '"';
+    }
+
+    function exportPelangganCsv() {
+        const fields = [
+            ['username', 'Username'], ['nama', 'Nama'], ['tipe_layanan', 'Tipe layanan'],
+            ['profile', 'Profile'], ['rate_limit', 'Bandwidth'], ['alamat', 'Alamat'],
+            ['whatsapp', 'WhatsApp'], ['paket', 'Paket'], ['harga', 'Tarif'],
+            ['jatuh_tempo', 'Jatuh tempo'], ['remote_ip', 'Remote IP'],
+            ['ip_target', 'IP target'], ['mac_address', 'MAC']
+        ];
+        const rows = [fields.map(([, label]) => csvCell(label)).join(';')];
+        Object.values(globalData.pelanggan || {}).forEach(customer => {
+            rows.push(fields.map(([key]) => csvCell(customer[key])).join(';'));
+        });
+        const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `pelanggan-rtrw-${new Date().toISOString().slice(0, 10)}.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function parseCsv(text) {
+        const firstLine = text.split(/\r?\n/, 1)[0] || '';
+        let commas = 0;
+        let semicolons = 0;
+        let headerQuoted = false;
+        for (let i = 0; i < firstLine.length; i++) {
+            if (firstLine[i] === '"' && firstLine[i + 1] === '"') { i++; continue; }
+            if (firstLine[i] === '"') headerQuoted = !headerQuoted;
+            else if (!headerQuoted && firstLine[i] === ',') commas++;
+            else if (!headerQuoted && firstLine[i] === ';') semicolons++;
+        }
+        const delimiter = semicolons > commas ? ';' : ',';
+        const rows = [];
+        let row = [];
+        let value = '';
+        let quoted = false;
+        for (let i = 0; i < text.length; i++) {
+            const char = text[i];
+            if (quoted) {
+                if (char === '"' && text[i + 1] === '"') { value += '"'; i++; }
+                else if (char === '"') quoted = false;
+                else value += char;
+            } else if (char === '"' && value === '') quoted = true;
+            else if (char === delimiter) { row.push(value.trim()); value = ''; }
+            else if (char === '\n' || char === '\r') {
+                if (char === '\r' && text[i + 1] === '\n') i++;
+                row.push(value.trim()); value = '';
+                if (row.some(cell => cell !== '')) rows.push(row);
+                row = [];
+            } else value += char;
+        }
+        row.push(value.trim());
+        if (row.some(cell => cell !== '')) rows.push(row);
+        if (!rows.length) throw new Error('CSV kosong.');
+        const normalize = header => header.toLowerCase().replace(/[\s_-]+/g, '');
+        const headers = rows.shift().map(normalize);
+        const aliases = {
+            username: ['username', 'user', 'idpelanggan'],
+            nama: ['nama', 'namalengkap'], tipe_layanan: ['tipelayanan', 'tipe'],
+            password: ['password', 'sandi'], profile: ['profile', 'profil'],
+            rate_limit: ['bandwidth', 'ratelimit'], alamat: ['alamat', 'lokasi'],
+            whatsapp: ['whatsapp', 'wa', 'nomorwa'], paket: ['paket', 'layanan'],
+            harga: ['harga', 'tarif'], jatuh_tempo: ['jatuhtempo', 'tempo'],
+            remote_ip: ['remoteip'], ip_target: ['iptarget', 'ip'],
+            mac_address: ['mac', 'macaddress']
+        };
+        const indexes = {};
+        for (const [field, names] of Object.entries(aliases)) {
+            indexes[field] = headers.findIndex(header => names.includes(header));
+        }
+        if (indexes.username < 0) throw new Error('Header wajib: username. Header lain: nama, tipe_layanan, password, profile, alamat, whatsapp, paket, harga, jatuh_tempo, remote_ip, ip_target, mac_address.');
+        const customers = rows.map((cells, index) => {
+            const item = {};
+            for (const [field, column] of Object.entries(indexes)) {
+                if (column >= 0) item[field] = cells[column] || '';
+            }
+            item.tipe_layanan = (item.tipe_layanan || 'PPPOE').toUpperCase();
+            item.profile = item.profile || 'default';
+            item.rate_limit = item.rate_limit || '2M/10M';
+            item.harga = item.harga || '0';
+            item.status = 'Aktif';
+            item._row = index + 2;
+            return item;
+        }).filter(item => item.username);
+        if (customers.length > 200) throw new Error('Impor dibatasi maksimal 200 baris akun.');
+        const seen = new Set();
+        const existing = new Set(Object.values(globalData.pelanggan || {}).map(p => String(p.username || '').toLowerCase()));
+        for (const customer of customers) {
+            const username = customer.username.toLowerCase();
+            if (seen.has(username)) throw new Error(`Username ${customer.username} duplikat di dalam file CSV.`);
+            if (existing.has(username)) throw new Error(`Username ${customer.username} sudah ada di router. Hapus baris tersebut dari file sebelum impor.`);
+            if (!['PPPOE', 'HOTSPOT', 'IP_ISOLIR', 'IP_BINDING'].includes(customer.tipe_layanan)) {
+                throw new Error(`Tipe layanan pada baris ${customer._row} tidak valid.`);
+            }
+            if (['PPPOE', 'HOTSPOT'].includes(customer.tipe_layanan) && !customer.password) {
+                throw new Error(`Password wajib untuk ${customer.tipe_layanan} pada baris ${customer._row}.`);
+            }
+            seen.add(username);
+        }
+        return customers;
+    }
+
+    let pendingCsvCustomers = [];
+
+    async function importPelangganCsv(file) {
+        if (!file) return;
+        if (file.size > 1024 * 1024) return alert('File CSV maksimal 1 MB.');
+        try {
+            pendingCsvCustomers = parseCsv((await file.text()).replace(/^\uFEFF/, ''));
+            if (!pendingCsvCustomers.length) throw new Error('Tidak ada baris pelanggan valid di CSV.');
+            document.getElementById('csvImportSummary').innerText = `${pendingCsvCustomers.length} akun siap diimpor dari ${file.name}. Pratinjau maksimal 5 baris.`;
+            document.getElementById('csvImportPreview').innerHTML = pendingCsvCustomers.slice(0, 5).map(customer =>
+                `<tr><td class="p-2">${escapeHtml(customer.tipe_layanan)}</td><td class="p-2 font-mono">${escapeHtml(customer.username)}</td><td class="p-2">${escapeHtml(customer.nama || '-')}</td><td class="p-2">${escapeHtml(customer.profile)}</td><td class="p-2">${escapeHtml(customer.harga)}</td></tr>`
+            ).join('');
+            document.getElementById('csvImportResult').classList.add('hidden');
+            document.getElementById('btnCommitCsvImport').disabled = false;
+            document.getElementById('modalCsvImport').classList.remove('hidden');
+        } catch (error) {
+            alert(`CSV tidak bisa diproses: ${error.message}`);
+        }
+    }
+
+    function tutupCsvImport() {
+        document.getElementById('modalCsvImport').classList.add('hidden');
+        pendingCsvCustomers = [];
+    }
+
+    async function commitCsvImport() {
+        if (!pendingCsvCustomers.length) return;
+        const button = document.getElementById('btnCommitCsvImport');
+        const results = document.getElementById('csvImportResult');
+        button.disabled = true;
+        button.textContent = 'Mengimpor...';
+        const failures = [];
+        let succeeded = 0;
+        for (const customer of pendingCsvCustomers) {
+            const form = new FormData();
+            for (const field of ['username', 'nama', 'tipe_layanan', 'password', 'profile', 'rate_limit',
+                'alamat', 'whatsapp', 'paket', 'harga', 'jatuh_tempo', 'remote_ip', 'ip_target', 'mac_address', 'status']) {
+                form.append(field, customer[field] || '');
+            }
+            try {
+                const response = await fetch('api.php?action=save_user', { method: 'POST', body: form });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal menyimpan.');
+                succeeded++;
+            } catch (error) {
+                failures.push(`Baris ${customer._row} (${customer.username}): ${error.message}`);
+            }
+            results.classList.remove('hidden');
+            results.textContent = `Berhasil: ${succeeded}/${pendingCsvCustomers.length}\n${failures.join('\n')}`;
+        }
+        button.textContent = 'Impor selesai';
+        results.textContent = `Impor selesai. Berhasil: ${succeeded}, gagal: ${failures.length}.\n${failures.join('\n')}`;
+        pendingCsvCustomers = [];
+        await refreshData(false);
     }
 
     // -------------------------------------------------------------
@@ -2582,13 +2846,275 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         }
     }
 
+    async function lihatDataOperasional(section) {
+        try {
+            const response = await fetch('api.php?action=get_operations', { cache: 'no-store' });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal memuat data operasional.');
+            const values = result[section] || [];
+            const title = { audit: 'Riwayat Perubahan', payments: 'Riwayat Pembayaran', tickets: 'Tiket Gangguan' }[section] || 'Riwayat';
+            document.getElementById('operationsTitle').innerText = `${title} (${values.length})`;
+            const container = document.getElementById('operationsList');
+            if (!values.length) {
+                container.innerHTML = '<div class="text-center text-slate-500 py-8">Belum ada data.</div>';
+            } else if (section === 'tickets') {
+                container.innerHTML = values.map(ticket => `<article class="rounded-xl border border-slate-700 bg-slate-900 p-3 space-y-1">
+                  <div class="flex flex-wrap justify-between gap-2"><b class="text-white">${escapeHtml(ticket.id)} · ${escapeHtml(ticket.subject)}</b><span class="text-amber-300">${escapeHtml(ticket.priority)}</span></div>
+                  <div class="text-slate-300">${escapeHtml(ticket.description)}</div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-slate-500">
+                    <span>${escapeHtml(ticket.username || 'Tanpa pelanggan')} · ${escapeHtml(ticket.created_at)}</span>
+                    <span class="flex items-center gap-2"><input data-ticket-assignee="${escapeHtml(ticket.id)}" value="${escapeHtml(ticket.assignee || '')}" placeholder="Teknisi" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                    <select data-ticket-status="${escapeHtml(ticket.id)}" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                      ${['Open','In Progress','Resolved'].map(status => `<option ${ticket.status === status ? 'selected' : ''}>${status}</option>`).join('')}
+                    </select><button data-ticket-save="${escapeHtml(ticket.id)}" class="text-blue-300 font-bold">Simpan</button></span>
+                  </div></article>`).join('');
+                container.querySelectorAll('[data-ticket-save]').forEach(button => button.addEventListener('click', () => {
+                    const id = button.dataset.ticketSave;
+                    const status = container.querySelector(`[data-ticket-status="${CSS.escape(id)}"]`).value;
+                    const assignee = container.querySelector(`[data-ticket-assignee="${CSS.escape(id)}"]`).value;
+                    void perbaruiTiket(id, status, assignee);
+                }));
+            } else if (section === 'payments') {
+                const summary = result.payment_summary || { count: values.length, total: 0, by_month: {} };
+                const monthSummary = Object.entries(summary.by_month || {}).sort((a, b) => b[0].localeCompare(a[0]))
+                    .map(([month, total]) => `${escapeHtml(month)}: Rp ${Number(total).toLocaleString('id-ID')}`).join(' · ');
+                container.innerHTML = `<div class="rounded-lg bg-emerald-500/10 text-emerald-200 p-2">Akumulasi ${summary.count} catatan: Rp ${Number(summary.total).toLocaleString('id-ID')}<br><span class="text-[9px]">${monthSummary}</span></div>
+                    <button type="button" onclick="unduhLaporanPembayaran()" class="bg-emerald-600/20 border border-emerald-500/30 text-emerald-200 px-3 py-2 rounded-lg text-[10px] font-bold">Unduh laporan CSV</button>` +
+                    values.slice(0, 200).map(payment => `<article class="rounded-xl border border-slate-700 bg-slate-900 p-3 flex flex-wrap justify-between gap-2">
+                      <span class="text-white font-bold">${escapeHtml(payment.username)} · Rp ${Number(payment.amount || 0).toLocaleString('id-ID')}</span>
+                      <span class="text-slate-400">${escapeHtml(payment.at)} · ${escapeHtml(payment.method)}</span>
+                      <span class="text-slate-500 w-full">Tempo baru: ${escapeHtml(payment.new_due_date)}</span></article>`).join('');
+            } else {
+                container.innerHTML = values.map(entry => `<article class="rounded-xl border border-slate-700 bg-slate-900 p-3">
+                  <div class="flex flex-wrap justify-between gap-2"><b class="text-white">${escapeHtml(entry.action)}</b><span class="text-slate-500">${escapeHtml(entry.at)} · ${escapeHtml(entry.actor)}</span></div>
+                  <pre class="whitespace-pre-wrap break-words text-slate-400 mt-1">${escapeHtml(JSON.stringify(entry.details || {}))}</pre></article>`).join('');
+            }
+            document.getElementById('modalOperations').classList.remove('hidden');
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    async function unduhLaporanPembayaran() {
+        try {
+            const response = await fetch('api.php?action=get_operations', { cache: 'no-store' });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal menyiapkan laporan pembayaran.');
+            const rows = [['Waktu', 'Username', 'Layanan', 'Jumlah', 'Metode', 'Jatuh tempo baru'],
+                ...(result.payments || []).map(payment => [
+                    payment.at, payment.username, payment.service, payment.amount, payment.method, payment.new_due_date
+                ])].map(row => row.map(csvCell).join(',')).join('\r\n');
+            const url = URL.createObjectURL(new Blob(['\uFEFF' + rows], { type: 'text/csv;charset=utf-8' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `laporan-pembayaran-${new Date().toISOString().slice(0, 10)}.csv`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    async function buatTiketGangguan() {
+        const subject = prompt('Judul gangguan:');
+        if (!subject) return;
+        const description = prompt('Deskripsi gangguan dan tindakan yang diperlukan:');
+        if (!description) return;
+        const username = prompt('Username pelanggan (opsional):') || '';
+        const priority = prompt('Prioritas: low, normal, high, urgent', 'normal') || 'normal';
+        const form = new FormData();
+        form.append('subject', subject);
+        form.append('description', description);
+        form.append('username', username);
+        form.append('priority', priority.toLowerCase());
+        try {
+            const response = await fetch('api.php?action=create_ticket', { method: 'POST', body: form });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal mencatat tiket.');
+            await lihatDataOperasional('tickets');
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    async function perbaruiTiket(id, status, assignee) {
+        const form = new FormData();
+        form.append('id', id);
+        form.append('status', status);
+        form.append('assignee', assignee);
+        try {
+            const response = await fetch('api.php?action=update_ticket', { method: 'POST', body: form });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal memperbarui tiket.');
+            await lihatDataOperasional('tickets');
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    async function unduhBackupAplikasi() {
+        try {
+            const response = await fetch('api.php?action=export_backup', { cache: 'no-store' });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal menyiapkan backup.');
+            const blob = new Blob([JSON.stringify(result.backup, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `backup-rtrw-${new Date().toISOString().slice(0, 10)}.json`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    async function pulihkanBackupAplikasi(file) {
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) return alert('Backup maksimal 5 MB.');
+        if (!confirm('Pulihkan setelan, preset, audit log, pembayaran, dan tiket dari file ini? Data lokal saat ini akan diganti. Router dan akun pelanggan tidak diubah.')) return;
+        try {
+            const form = new FormData();
+            form.append('backup', await file.text());
+            const response = await fetch('api.php?action=restore_backup', { method: 'POST', body: form });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Pemulihan backup gagal.');
+            alert(result.message);
+            await loadSettings();
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    let activePresetType = 'proxy';
+    let presetTemplates = { proxy: '', voucher: '' };
+
+    function tampilkanStatusPreset(message, isError = false) {
+        const status = document.getElementById('presetStatus');
+        if (!status) return;
+        status.textContent = message;
+        status.className = `text-[10px] rounded-lg px-3 py-2 ${
+            isError ? 'bg-rose-500/10 text-rose-300 border border-rose-500/30'
+                    : 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30'
+        }`;
+    }
+
+    function refreshPresetPreview() {
+        const frame = document.getElementById('presetPreviewFrame');
+        const editor = document.getElementById('presetHtmlEditor');
+        if (frame && editor) frame.srcdoc = editor.value;
+    }
+
     async function bukaPresetModal(tipe) {
-        const res = await fetch('api.php?action=get_presets');
-        const j = await res.json();
-        const presetCode = (tipe === 'proxy') ? j.proxy_preset : j.voucher_preset;
-        const blob = new Blob([presetCode], { type: 'text/html' });
+        activePresetType = tipe === 'voucher' ? 'voucher' : 'proxy';
+        try {
+            const response = await fetch('api.php?action=get_presets', { cache: 'no-store' });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal memuat preset.');
+            presetTemplates = { proxy: result.proxy_preset || '', voucher: result.voucher_preset || '' };
+            const isProxy = activePresetType === 'proxy';
+            document.getElementById('presetEditorTitle').innerText = isProxy
+                ? 'Edit Preset Proxy Isolir'
+                : 'Edit Halaman Login Voucher Hotspot';
+            document.getElementById('presetHtmlEditor').value = presetTemplates[activePresetType];
+            document.getElementById('presetApplyNotice').innerText = isProxy
+                ? 'Penting: Web Proxy bawaan MikroTik tidak dapat menampilkan HTML kustom. Tombol Terapkan mengaktifkan redirect isolir PROXY; template ini disimpan untuk pratinjau/ekspor. Agar halaman kustom tampil, perlu web server yang bisa dijangkau pelanggan dan aturan redirect yang sesuai.'
+                : 'Terapkan akan mengunggah login.html ke direktori Hotspot yang dipakai server Hotspot pada router. Preset wajib menyertakan $(link-login-only) dan field username.';
+            document.getElementById('modalPresetEditor').classList.remove('hidden');
+            refreshPresetPreview();
+        } catch (error) {
+            tampilkanStatusPreset(error.message, true);
+        }
+    }
+
+    function tutupPresetModal() {
+        document.getElementById('modalPresetEditor').classList.add('hidden');
+    }
+
+    async function kirimPreset(action, type, html) {
+        const form = new FormData();
+        form.append('type', type);
+        form.append('html', html);
+        const response = await fetch(`api.php?action=${action}`, { method: 'POST', body: form });
+        const result = await response.json();
+        if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Permintaan preset gagal.');
+        return result;
+    }
+
+    async function simpanPreset() {
+        const html = document.getElementById('presetHtmlEditor').value;
+        try {
+            await kirimPreset('save_presets', activePresetType, html);
+            presetTemplates[activePresetType] = html;
+            tampilkanStatusPreset('Preset berhasil disimpan.');
+        } catch (error) {
+            tampilkanStatusPreset(error.message, true);
+        }
+    }
+
+    function unduhPreset(format) {
+        const html = document.getElementById('presetHtmlEditor').value;
+        const isJson = format === 'json';
+        const content = isJson
+            ? JSON.stringify({ version: 1, type: activePresetType, html }, null, 2)
+            : html;
+        const blob = new Blob([content], { type: isJson ? 'application/json' : 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
-        window.open(url, '_blank');
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `rtrw-${activePresetType}-preset.${isJson ? 'json' : 'html'}`;
+        link.click();
+        URL.revokeObjectURL(url);
+    }
+
+    async function importPresetFile(file) {
+        if (!file) return;
+        if (file.size > 100 * 1024) return tampilkanStatusPreset('Ukuran file maksimal 100 KB.', true);
+        try {
+            const text = await file.text();
+            let imported;
+            if (/\.json$/i.test(file.name) || text.trim().startsWith('{')) {
+                imported = JSON.parse(text);
+                if (typeof imported.html === 'string') {
+                    activePresetType = imported.type === 'voucher' ? 'voucher' : 'proxy';
+                    presetTemplates[activePresetType] = imported.html;
+                    await kirimPreset('save_presets', activePresetType, imported.html);
+                } else {
+                    const entries = ['proxy', 'voucher'].filter(type => typeof imported[type] === 'string');
+                    if (!entries.length) throw new Error('JSON harus berisi html/type atau field proxy dan/atau voucher.');
+                    for (const type of entries) {
+                        await kirimPreset('save_presets', type, imported[type]);
+                        presetTemplates[type] = imported[type];
+                    }
+                    activePresetType = entries.includes('voucher') ? 'voucher' : 'proxy';
+                }
+            } else {
+                activePresetType = text.includes('$(link-login-only)') ? 'voucher' : 'proxy';
+                presetTemplates[activePresetType] = text;
+                await kirimPreset('save_presets', activePresetType, text);
+            }
+            await bukaPresetModal(activePresetType);
+            tampilkanStatusPreset(`Preset berhasil diunggah dan disimpan. Periksa pratinjau ${activePresetType} sebelum menerapkan.`);
+        } catch (error) {
+            tampilkanStatusPreset(`Gagal mengunggah preset: ${error.message}`, true);
+        }
+    }
+
+    async function terapkanPreset() {
+        const html = document.getElementById('presetHtmlEditor').value;
+        const type = activePresetType;
+        const warning = type === 'voucher'
+            ? 'Unggah login.html ke direktori Hotspot router. Lanjutkan?'
+            : 'Aktifkan mode redirect PROXY isolir? Web Proxy bawaan RouterOS tidak menampilkan HTML kustom; halaman ini tetap perlu web server yang dapat dijangkau pelanggan. Lanjutkan?';
+        if (!confirm(warning)) return;
+        try {
+            const result = await kirimPreset('apply_preset', type, html);
+            presetTemplates[type] = html;
+            tampilkanStatusPreset(result.message || 'Preset berhasil diterapkan.');
+            alert(result.message || 'Preset berhasil diterapkan.');
+        } catch (error) {
+            tampilkanStatusPreset(error.message, true);
+        }
     }
 
     // -------------------------------------------------------------
@@ -2637,6 +3163,8 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
             if (resJson.status === 'success') {
                 globalData = resJson.data;
                 renderDashboard();
+                const syncedAt = document.getElementById('lastSyncAt');
+                if (syncedAt) syncedAt.textContent = `Sinkron terakhir: ${new Date().toLocaleString('id-ID')}`;
                 await checkRouter();
                 alert('Data berhasil disinkronkan langsung dari MikroTik!');
             } else {
