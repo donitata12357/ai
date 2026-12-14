@@ -400,6 +400,10 @@ class MikrotikAPI {
         $registeredUsers = [];
 
         // 2. Tarik Data PPPoE Secrets
+        $pppProfileRates = [];
+        foreach ($this->queryPrint('/ppp/profile/print') as $profile) {
+            $pppProfileRates[$profile['name'] ?? ''] = $profile['rate-limit'] ?? '';
+        }
         $secrets = $this->queryPrint('/ppp/secret/print');
         foreach ($secrets as $s) {
             $uName = $s['name'] ?? '';
@@ -413,7 +417,7 @@ class MikrotikAPI {
             $origProf = (!$isIsolir && strcasecmp($prof, $isolirProfile) !== 0)
                 ? $prof
                 : ($meta['original_profile'] ?? 'default');
-            $limit    = !empty($s['rate-limit']) ? $s['rate-limit'] : ($queueMap['QUEUE_' . $uName] ?? '2M/10M');
+            $limit    = !empty($s['rate-limit']) ? $s['rate-limit'] : ($pppProfileRates[$prof] ?? ($queueMap['QUEUE_' . $uName] ?? '2M/10M'));
 
             $customers[] = [
                 'id'               => 'PLG-' . strtoupper(substr(md5($rId . '_PPPOE_' . $uName), 0, 4)),
@@ -443,6 +447,10 @@ class MikrotikAPI {
         }
 
         // 3. Tarik Data Hotspot Users
+        $hotspotProfileRates = [];
+        foreach ($this->queryPrint('/ip/hotspot/user/profile/print') as $profile) {
+            $hotspotProfileRates[$profile['name'] ?? ''] = $profile['rate-limit'] ?? '';
+        }
         $hotspots = $this->queryPrint('/ip/hotspot/user/print');
         foreach ($hotspots as $h) {
             $uName = $h['name'] ?? '';
@@ -452,7 +460,7 @@ class MikrotikAPI {
             $isDisabled = ($h['disabled'] ?? 'false') === 'true';
             $prof       = $h['profile'] ?? 'default';
             $meta       = $this->decodeCustomerComment($h['comment'] ?? '', $uName);
-            $limit      = $queueMap['QUEUE_' . $uName] ?? '2M/10M';
+            $limit      = $queueMap['QUEUE_' . $uName] ?? ($hotspotProfileRates[$prof] ?? '2M/10M');
 
             $customers[] = [
                 'id'               => 'PLG-' . strtoupper(substr(md5($rId . '_HOTSPOT_' . $uName), 0, 4)),
@@ -994,6 +1002,150 @@ class MikrotikAPI {
         return true;
     }
 
+    public function pullProfiles($serviceType) {
+        $serviceType = strtoupper($serviceType);
+        if ($serviceType === 'PPPOE') {
+            $rows = $this->queryPrint('/ppp/profile/print');
+        } elseif ($serviceType === 'HOTSPOT') {
+            $rows = $this->queryPrint('/ip/hotspot/user/profile/print');
+        } else {
+            $this->lastError = 'Tipe layanan profile tidak valid.';
+            return false;
+        }
+        if ($this->lastError !== '') return false;
+
+        $profiles = [];
+        foreach ($rows as $row) {
+            if (empty($row['name'])) continue;
+            $profiles[] = [
+                'id' => $row['.id'] ?? '',
+                'name' => $row['name'],
+                'rate_limit' => $row['rate-limit'] ?? '',
+                'local_address' => $row['local-address'] ?? '',
+                'remote_address' => $row['remote-address'] ?? '',
+                'session_timeout' => $row['session-timeout'] ?? '',
+                'shared_users' => $row['shared-users'] ?? ''
+            ];
+        }
+        usort($profiles, function($a, $b) {
+            if ($a['name'] === 'default') return -1;
+            if ($b['name'] === 'default') return 1;
+            return strcasecmp($a['name'], $b['name']);
+        });
+        return $profiles;
+    }
+
+    public function saveProfile($serviceType, $profileName, $rateLimit, $profileId = '') {
+        $serviceType = strtoupper($serviceType);
+        if (!in_array($serviceType, ['PPPOE', 'HOTSPOT'], true)) {
+            $this->lastError = 'Tipe layanan profile tidak valid.';
+            return false;
+        }
+        $profileName = trim((string)$profileName);
+        if ($profileName === '' || strlen($profileName) > 64 || preg_match('/[\r\n#]/', $profileName)) {
+            $this->lastError = 'Nama profile wajib diisi dan tidak boleh mengandung baris baru atau tanda #.';
+            return false;
+        }
+        if ($profileName === 'default' && $profileId === '') {
+            $this->lastError = 'Profile default bawaan tidak dapat dibuat ulang.';
+            return false;
+        }
+
+        $path = $serviceType === 'PPPOE' ? '/ppp/profile' : '/ip/hotspot/user/profile';
+        $params = ['name' => $profileName];
+
+        if ($profileId !== '') {
+            $profiles = $this->pullProfiles($serviceType);
+            if ($profiles === false) return false;
+            $found = false;
+            $currentName = '';
+            foreach ($profiles as $profile) {
+                if ($profile['id'] === $profileId) {
+                    $found = true;
+                    $currentName = $profile['name'];
+                    if ($profile['name'] === 'default') {
+                        $this->lastError = 'Profile default bawaan tidak dapat diedit.';
+                        return false;
+                    }
+                    break;
+                }
+            }
+            if (!$found) {
+                $this->lastError = 'Profile yang akan diedit tidak ditemukan.';
+                return false;
+            }
+            if (strcasecmp($currentName, $profileName) !== 0) {
+                foreach ($profiles as $profile) {
+                    if ($profile['id'] !== $profileId && strcasecmp($profile['name'], $profileName) === 0) {
+                        $this->lastError = 'Nama profile sudah digunakan.';
+                        return false;
+                    }
+                }
+                $usersPath = $serviceType === 'PPPOE' ? '/ppp/secret/print' : '/ip/hotspot/user/print';
+                $accounts = $this->queryPrint($usersPath);
+                if ($this->lastError !== '') return false;
+                foreach ($accounts as $account) {
+                    if (($account['profile'] ?? '') === $currentName) {
+                        $this->lastError = 'Nama profile tidak dapat diubah selama masih digunakan akun ' . ($account['name'] ?? 'MikroTik') . '.';
+                        return false;
+                    }
+                }
+            }
+            $params['.id'] = $profileId;
+            $params['rate-limit'] = $rateLimit;
+            return $this->executeCommand($path . '/set', $params);
+        }
+
+        $profiles = $this->pullProfiles($serviceType);
+        if ($profiles === false) return false;
+        foreach ($profiles as $profile) {
+            if (strcasecmp($profile['name'], $profileName) === 0) {
+                $this->lastError = 'Nama profile sudah digunakan.';
+                return false;
+            }
+        }
+        if ($rateLimit !== '') $params['rate-limit'] = $rateLimit;
+        return $this->executeCommand($path . '/add', $params);
+    }
+
+    public function deleteProfile($serviceType, $profileId) {
+        $serviceType = strtoupper($serviceType);
+        if (!in_array($serviceType, ['PPPOE', 'HOTSPOT'], true) || $profileId === '') {
+            $this->lastError = 'Permintaan hapus profile tidak valid.';
+            return false;
+        }
+        $profiles = $this->pullProfiles($serviceType);
+        if ($profiles === false) return false;
+        $profileName = null;
+        foreach ($profiles as $profile) {
+            if ($profile['id'] === $profileId) {
+                $profileName = $profile['name'];
+                break;
+            }
+        }
+        if ($profileName === null) {
+            $this->lastError = 'Profile tidak ditemukan.';
+            return false;
+        }
+        if ($profileName === 'default') {
+            $this->lastError = 'Profile default bawaan tidak dapat dihapus.';
+            return false;
+        }
+
+        $usersPath = $serviceType === 'PPPOE' ? '/ppp/secret/print' : '/ip/hotspot/user/print';
+        $accounts = $this->queryPrint($usersPath);
+        if ($this->lastError !== '') return false;
+        foreach ($accounts as $account) {
+            if (($account['profile'] ?? '') === $profileName) {
+                $this->lastError = 'Profile masih digunakan akun ' . ($account['name'] ?? 'MikroTik') . '.';
+                return false;
+            }
+        }
+
+        $path = $serviceType === 'PPPOE' ? '/ppp/profile' : '/ip/hotspot/user/profile';
+        return $this->executeCommand($path . '/remove', ['.id' => $profileId]);
+    }
+
     public function kickPppActive($username) {
         $actives = $this->queryPrint('/ppp/active/print', ['?name=' . $username]);
         foreach ($actives as $act) {
@@ -1026,10 +1178,6 @@ class MikrotikAPI {
     // CRUD INDIVIDUAL PELANGGAN MULTI-SERVICE
     // =============================================================
     public function syncPppSecret($username, $password, $profile = 'default', $rateLimit = '', $remoteIp = '', $comment = '', $disabled = 'no') {
-        if (!empty($profile) && $profile !== 'default') {
-            $this->ensurePppProfile($profile, $rateLimit);
-        }
-
         $id = $this->findId('/ppp/secret', '?name=' . $username);
         if ($id) {
             $params = [
@@ -1102,10 +1250,6 @@ class MikrotikAPI {
     }
 
     public function syncHotspotUser($username, $password, $profile = 'default', $rateLimit = '', $comment = '', $disabled = 'no') {
-        if (!empty($profile) && $profile !== 'default') {
-            $this->ensureHotspotProfile($profile, $rateLimit);
-        }
-
         $id = $this->findId('/ip/hotspot/user', '?name=' . $username);
         if ($id) {
             $params = [

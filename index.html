@@ -75,7 +75,7 @@
             <span id="hdrLiveClock" class="text-white font-bold">--:--:-- WIB</span>
             <span id="hdrLiveDate" class="text-slate-400 text-[10px]">--/--/----</span>
           </div>
-          <div class="hidden md:flex bg-slate-900 p-1 rounded-xl border border-slate-700 text-xs">
+          <div class="hidden md:flex flex-wrap justify-end bg-slate-900 p-1 rounded-xl border border-slate-700 text-xs">
             <button onclick="switchTab('dashboard')" id="tabBtnDashboard"
               class="px-3 py-1.5 rounded-lg font-semibold bg-blue-600 text-white transition">
               <i class="fa-solid fa-chart-pie mr-1"></i> Dashboard
@@ -87,6 +87,10 @@
             <button onclick="switchTab('voucher')" id="tabBtnVoucher"
               class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition">
               <i class="fa-solid fa-ticket mr-1"></i> Voucher
+            </button>
+            <button onclick="switchTab('profiles')" id="tabBtnProfiles"
+              class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition">
+              <i class="fa-solid fa-layer-group mr-1"></i> Profile
             </button>
             <button onclick="switchTab('transaksi')" id="tabBtnTx"
               class="px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition">
@@ -544,6 +548,36 @@
         </div>
       </div>
 
+      <!-- ================= TAB PROFILE MIKROTIK ================= -->
+      <div id="tabProfiles" class="hidden space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-layer-group text-indigo-400"></i> Manajemen Profile MikroTik
+            </h2>
+            <p class="text-xs text-slate-400">Buat dan atur profile PPPoE/Hotspot langsung di router. Profile yang dipakai akun tidak dapat dihapus.</p>
+          </div>
+          <button onclick="bukaModalProfile()"
+            class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition">
+            <i class="fa-solid fa-plus"></i> Buat Profile
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="profileServiceFilter" class="text-xs text-slate-400">Layanan</label>
+          <select id="profileServiceFilter" onchange="loadProfiles()"
+            class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold">
+            <option value="PPPOE">PPPoE</option>
+            <option value="HOTSPOT">Hotspot</option>
+          </select>
+          <button onclick="loadProfiles()" class="ml-auto bg-slate-800 border border-slate-700 text-slate-300 px-3 py-2 rounded-xl text-xs hover:text-white">
+            <i class="fa-solid fa-arrows-rotate"></i> Muat ulang
+          </button>
+        </div>
+        <div id="profileList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div class="text-center text-slate-500 text-xs py-8">Memuat profile router...</div>
+        </div>
+      </div>
+
       <!-- ================= TAB 6: PENGATURAN SISTEM ================= -->
       <div id="tabPengaturan" class="hidden space-y-4">
         <div class="flex justify-between items-center">
@@ -687,6 +721,11 @@
         <i class="fa-solid fa-ticket text-sm mb-0.5"></i>
         <span>Voucher</span>
       </button>
+      <button onclick="switchTab('profiles')" id="mNavProfiles"
+        class="flex-1 flex flex-col items-center py-1 rounded-xl hover:text-white transition">
+        <i class="fa-solid fa-layer-group text-sm mb-0.5"></i>
+        <span>Profile</span>
+      </button>
       <button onclick="switchTab('transaksi')" id="mNavTx"
         class="flex-1 flex flex-col items-center py-1 rounded-xl hover:text-white transition">
         <i class="fa-solid fa-receipt text-sm mb-0.5"></i>
@@ -714,6 +753,7 @@
         </div>
         <input type="hidden" id="mId">
         <input type="hidden" id="mRouter">
+        <input type="hidden" id="mStatus" value="Aktif">
         <input type="hidden" id="mKomentarLama">
 
         <!-- Box Komentar Mentah Router (Patokan Setup Akun Lama) -->
@@ -754,17 +794,32 @@
                 class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-slate-400 mb-1 font-semibold text-amber-400">Bandwidth (Up/Down)</label>
-              <input type="text" id="mRate" value="2M/10M" placeholder="Contoh: 2M/10M"
-                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono font-bold text-xs">
+          <div id="wrapProfile">
+            <label class="block text-slate-400 mb-1">Profile tersedia di MikroTik</label>
+            <select id="mProfile" onchange="updateSelectedProfileRate()"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs">
+              <option value="default">default</option>
+            </select>
+            <p id="mProfileRate" class="text-[10px] text-slate-500 mt-1">Kecepatan mengikuti profile yang dipilih.</p>
+          </div>
+          <div id="wrapMRate" class="hidden rounded-xl border border-slate-700 bg-slate-900/70 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-semibold text-amber-400">Bandwidth Upload / Download</label>
+              <select id="mRateUnit" onchange="changeBandwidthUnit('m')"
+                class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white">
+                <option value="M">Mbps</option>
+                <option value="k">Kbps</option>
+              </select>
             </div>
-            <div id="wrapProfile">
-              <label class="block text-slate-400 mb-1">Profile (PPPoE / Hotspot)</label>
-              <input type="text" id="mProfile" value="default" placeholder="default"
-                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs">
-            </div>
+            <label class="flex items-center justify-between gap-3 text-[10px] text-slate-300">
+              <span class="w-24">Upload <b id="mUploadValue" class="text-white">2 Mbps</b></span>
+              <input id="mUpload" type="range" min="1" max="1000" step="1" value="2" oninput="updateBandwidthDisplay('m')" class="w-full accent-blue-500">
+            </label>
+            <label class="flex items-center justify-between gap-3 text-[10px] text-slate-300">
+              <span class="w-24">Download <b id="mDownloadValue" class="text-white">10 Mbps</b></span>
+              <input id="mDownload" type="range" min="1" max="1000" step="1" value="10" oninput="updateBandwidthDisplay('m')" class="w-full accent-blue-500">
+            </label>
+            <input type="hidden" id="mRate" value="2M/10M">
           </div>
           <div id="wrapRemoteIp">
             <label class="block text-slate-400 mb-1">Remote IP Modem (PPPoE Statis - Opsional)</label>
@@ -812,6 +867,60 @@
         <button onclick="simpanPelanggan()"
           class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-xl text-xs font-bold mt-2 shadow-lg shadow-blue-600/30 transition">
           Simpan & Sinkron ke Router
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL CREATE / EDIT MIKROTIK PROFILE -->
+    <div id="modalProfile" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="bg-slate-800 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+          <h3 id="profileModalTitle" class="font-bold text-sm text-white">Buat Profile</h3>
+          <button onclick="tutupModalProfile()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <input type="hidden" id="pProfileId">
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1">Layanan RouterOS</label>
+            <select id="pService"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-bold">
+              <option value="PPPOE">PPPoE</option>
+              <option value="HOTSPOT">Hotspot</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Nama Profile</label>
+            <input id="pName" type="text" maxlength="64" autocomplete="off"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+          </div>
+          <div class="rounded-xl border border-slate-700 bg-slate-900/70 p-3 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-amber-400">Batas Bandwidth</span>
+              <select id="pRateUnit" onchange="changeBandwidthUnit('p')"
+                class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white">
+                <option value="M">Mbps</option>
+                <option value="k">Kbps</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 text-slate-300">
+              <input id="pLimitEnabled" type="checkbox" checked onchange="toggleProfileLimit()" class="accent-indigo-500">
+              <span>Batasi kecepatan profile</span>
+            </label>
+            <label id="pUploadRow" class="flex items-center justify-between gap-3 text-slate-300">
+              <span class="w-24">Upload <b id="pUploadValue" class="text-white">2 Mbps</b></span>
+              <input id="pUpload" type="range" min="1" max="1000" step="1" value="2" oninput="updateBandwidthDisplay('p')" class="w-full accent-indigo-500">
+            </label>
+            <label id="pDownloadRow" class="flex items-center justify-between gap-3 text-slate-300">
+              <span class="w-24">Download <b id="pDownloadValue" class="text-white">10 Mbps</b></span>
+              <input id="pDownload" type="range" min="1" max="1000" step="1" value="10" oninput="updateBandwidthDisplay('p')" class="w-full accent-indigo-500">
+            </label>
+            <p class="text-[10px] text-slate-500">Angka dipilih dengan slider. Nilai ini akan diterapkan ke profile MikroTik.</p>
+            <input type="hidden" id="pRate" value="2M/10M">
+          </div>
+        </div>
+        <button onclick="simpanProfile()" id="btnSaveProfile"
+          class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl text-xs font-bold transition">
+          Simpan Profile ke MikroTik
         </button>
       </div>
     </div>
@@ -894,8 +1003,10 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-slate-400 mb-1">Profile Hotspot</label>
-              <input type="text" id="vProfile" value="default" placeholder="default"
+              <select id="vProfile"
                 class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono">
+                <option value="default">default</option>
+              </select>
             </div>
             <div>
               <label class="block text-slate-400 mb-1">Limit Waktu (Uptime)</label>
@@ -943,6 +1054,7 @@
     <script>
     let globalData = {};
     let voucherBatchCache = {};
+    let profilesCache = { PPPOE: [], HOTSPOT: [] };
     let currentClientUsername = '';
     let currentFilter = 'ALL';
     let currentStatusFilter = 'ALL';
@@ -973,6 +1085,250 @@
             .replace(/'/g, "\\'")
             .replace(/"/g, '&quot;')
             .replace(/\r?\n/g, ' ');
+    }
+
+    function formatRateValue(value, unit) {
+        return `${Number(value).toLocaleString('id-ID')} ${unit === 'M' ? 'Mbps' : 'Kbps'}`;
+    }
+
+    function updateBandwidthDisplay(prefix) {
+        const unit = document.getElementById(prefix + 'RateUnit').value;
+        const upload = document.getElementById(prefix + 'Upload');
+        const download = document.getElementById(prefix + 'Download');
+        document.getElementById(prefix + 'UploadValue').innerText = formatRateValue(upload.value, unit);
+        document.getElementById(prefix + 'DownloadValue').innerText = formatRateValue(download.value, unit);
+        const suffix = unit === 'M' ? 'M' : 'k';
+        const enabled = prefix !== 'p' || document.getElementById('pLimitEnabled').checked;
+        document.getElementById(prefix + 'Rate').value = enabled ? `${upload.value}${suffix}/${download.value}${suffix}` : '';
+    }
+
+    function changeBandwidthUnit(prefix) {
+        const unit = document.getElementById(prefix + 'RateUnit').value;
+        const upload = document.getElementById(prefix + 'Upload');
+        const download = document.getElementById(prefix + 'Download');
+        [upload, download].forEach(slider => {
+            const current = Number(slider.value);
+            slider.min = unit === 'M' ? '1' : '1';
+            slider.max = unit === 'M' ? '1000' : '102400';
+            slider.step = '1';
+            slider.value = String(Math.max(Number(slider.min), Math.min(Number(slider.max),
+                Math.round(unit === 'M' ? current / 1000 : current * 1000))));
+        });
+        updateBandwidthDisplay(prefix);
+    }
+
+    function setBandwidthLimit(prefix, rateLimit) {
+        if (prefix === 'p') {
+            document.getElementById('pLimitEnabled').checked = Boolean(rateLimit);
+        }
+        const parts = String(rateLimit || '').split('/');
+        const toKbps = value => {
+            const match = String(value || '').match(/^([\d.]+)\s*([kKmMgG]?)$/);
+            if (!match) return 1000;
+            const amount = Number(match[1]);
+            const suffix = match[2].toLowerCase();
+            if (suffix === 'g') return Math.round(amount * 1000000);
+            if (suffix === 'm') return Math.round(amount * 1000);
+            return Math.round(amount);
+        };
+        const values = [toKbps(parts[0]), toKbps(parts[1] || parts[0])];
+        const unit = values.every(value => value >= 1000) ? 'M' : 'k';
+        document.getElementById(prefix + 'RateUnit').value = unit;
+        const sliders = [document.getElementById(prefix + 'Upload'), document.getElementById(prefix + 'Download')];
+        sliders.forEach((slider, index) => {
+            slider.min = '1';
+            slider.max = unit === 'M' ? '1000' : '102400';
+            slider.step = '1';
+            slider.value = String(Math.max(1, Math.min(Number(slider.max),
+                unit === 'M' ? Math.round(values[index] / 1000) : values[index])));
+        });
+        updateBandwidthDisplay(prefix);
+        if (prefix === 'p') toggleProfileLimit();
+    }
+
+    function toggleProfileLimit() {
+        const enabled = document.getElementById('pLimitEnabled').checked;
+        document.getElementById('pUploadRow').classList.toggle('opacity-40', !enabled);
+        document.getElementById('pDownloadRow').classList.toggle('opacity-40', !enabled);
+        document.getElementById('pUpload').disabled = !enabled;
+        document.getElementById('pDownload').disabled = !enabled;
+        updateBandwidthDisplay('p');
+    }
+
+    async function fetchProfiles(service) {
+        const res = await fetch(`api.php?action=list_profiles&service=${encodeURIComponent(service)}`);
+        const result = await res.json();
+        if (!res.ok || result.status !== 'success') {
+            profilesCache[service] = [];
+            updateProfileDropdowns();
+            throw new Error(result.message || 'Gagal membaca profile MikroTik.');
+        }
+        profilesCache[service] = result.profiles || [];
+    }
+
+    function updateProfileDropdowns() {
+        const accountService = document.getElementById('mTipe')?.value;
+        const accountSelect = document.getElementById('mProfile');
+        if (accountSelect && ['PPPOE', 'HOTSPOT'].includes(accountService)) {
+            const selected = accountSelect.value;
+            const available = profilesCache[accountService].filter(profile =>
+                accountService !== 'PPPOE' || profile.name.toUpperCase() !== 'ISOLIR'
+            );
+            accountSelect.innerHTML = available.map(profile =>
+                `<option value="${escapeHtml(profile.name)}">${escapeHtml(profile.name)}${profile.rate_limit ? ` — ${escapeHtml(profile.rate_limit)}` : ''}</option>`
+            ).join('') || '<option value="">Tidak ada profile yang dapat dipilih</option>';
+            if (available.some(profile => profile.name === selected)) accountSelect.value = selected;
+            updateSelectedProfileRate();
+        }
+        const voucherSelect = document.getElementById('vProfile');
+        if (voucherSelect) {
+            const selected = voucherSelect.value;
+            voucherSelect.innerHTML = profilesCache.HOTSPOT.map(profile =>
+                `<option value="${escapeHtml(profile.name)}">${escapeHtml(profile.name)}${profile.rate_limit ? ` — ${escapeHtml(profile.rate_limit)}` : ''}</option>`
+            ).join('') || '<option value="">Tidak ada profile Hotspot</option>';
+            if (profilesCache.HOTSPOT.some(profile => profile.name === selected)) voucherSelect.value = selected;
+        }
+    }
+
+    async function loadAllProfiles() {
+        try {
+            const results = await Promise.allSettled([fetchProfiles('PPPOE'), fetchProfiles('HOTSPOT')]);
+            updateProfileDropdowns();
+            const failed = results.find(result => result.status === 'rejected');
+            if (failed) throw failed.reason;
+            const service = document.getElementById('profileServiceFilter')?.value || 'PPPOE';
+            renderProfiles(service);
+        } catch (error) {
+            console.error('Gagal memuat profile MikroTik', error);
+            const list = document.getElementById('profileList');
+            if (list) list.innerHTML = `<div class="col-span-full text-center text-rose-300 text-xs py-8">${escapeHtml(error.message)}</div>`;
+        }
+    }
+
+    function renderProfiles(service) {
+        const container = document.getElementById('profileList');
+        if (!container) return;
+        const profiles = profilesCache[service] || [];
+        if (!profiles.length) {
+            container.innerHTML = '<div class="col-span-full text-center text-slate-500 text-xs py-8">Belum ada profile untuk layanan ini di MikroTik.</div>';
+            return;
+        }
+        container.innerHTML = profiles.map(profile => {
+            const isDefault = profile.name === 'default';
+            const rate = profile.rate_limit || 'Tanpa batas profile';
+            return `<article class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h3 class="font-bold text-white text-sm break-words">${escapeHtml(profile.name)}</h3>
+                  <span class="text-[10px] text-slate-500 font-mono">${service === 'PPPOE' ? 'PPPoE' : 'Hotspot'}</span>
+                </div>
+                ${isDefault ? '<span class="text-[9px] bg-slate-700 text-slate-300 px-2 py-1 rounded-full">Bawaan</span>' : ''}
+              </div>
+              <div class="rounded-xl bg-slate-900 px-3 py-2 text-xs">
+                <span class="text-slate-500">Upload / Download</span>
+                <div class="font-mono font-bold text-amber-300 mt-0.5">${escapeHtml(rate)}</div>
+              </div>
+              <div class="flex gap-2">
+                ${isDefault ? '<button disabled class="flex-1 rounded-lg bg-slate-900 text-slate-600 px-3 py-2 text-[11px] font-semibold cursor-not-allowed">Profile bawaan</button>' :
+                  `<button onclick="editProfile('${encodeURIComponent(profile.id)}','${service}')" class="flex-1 rounded-lg bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 px-3 py-2 text-[11px] font-semibold"><i class="fa-solid fa-pen mr-1"></i>Edit</button>
+                   <button onclick="hapusProfile('${encodeURIComponent(profile.id)}','${service}')" class="rounded-lg bg-rose-600/20 text-rose-300 hover:bg-rose-600/30 px-3 py-2 text-[11px] font-semibold"><i class="fa-solid fa-trash"></i></button>`}
+              </div>
+            </article>`;
+        }).join('');
+    }
+
+    async function loadProfiles(service) {
+        const selectedService = service || document.getElementById('profileServiceFilter')?.value || 'PPPOE';
+        const container = document.getElementById('profileList');
+        if (container) container.innerHTML = '<div class="col-span-full text-center text-slate-500 text-xs py-8">Memuat profile router...</div>';
+        try {
+            await fetchProfiles(selectedService);
+            updateProfileDropdowns();
+            renderProfiles(selectedService);
+        } catch (error) {
+            if (container) container.innerHTML = `<div class="col-span-full text-center text-rose-300 text-xs py-8">${escapeHtml(error.message)}</div>`;
+        }
+    }
+
+    function updateSelectedProfileRate() {
+        const service = document.getElementById('mTipe')?.value;
+        const profileName = document.getElementById('mProfile')?.value;
+        const profile = (profilesCache[service] || []).find(item => item.name === profileName);
+        const summary = document.getElementById('mProfileRate');
+        if (summary) summary.innerText = profile
+            ? `Bandwidth profile: ${profile.rate_limit || 'belum dibatasi'}`
+            : 'Pilih profile yang tersedia di MikroTik.';
+    }
+
+    function bukaModalProfile() {
+        document.getElementById('profileModalTitle').innerText = 'Buat Profile MikroTik';
+        document.getElementById('pProfileId').value = '';
+        document.getElementById('pService').disabled = false;
+        document.getElementById('pService').value = document.getElementById('profileServiceFilter').value;
+        document.getElementById('pName').value = '';
+        document.getElementById('pLimitEnabled').checked = true;
+        setBandwidthLimit('p', '2M/10M');
+        document.getElementById('modalProfile').classList.remove('hidden');
+    }
+
+    function editProfile(encodedId, service) {
+        const profileId = decodeURIComponent(encodedId);
+        const profile = (profilesCache[service] || []).find(item => item.id === profileId);
+        if (!profile || profile.name === 'default') return alert('Profile ini tidak dapat diedit.');
+        document.getElementById('profileModalTitle').innerText = 'Edit Profile: ' + profile.name;
+        document.getElementById('pProfileId').value = profile.id;
+        document.getElementById('pService').value = service;
+        document.getElementById('pService').disabled = true;
+        document.getElementById('pName').value = profile.name;
+        setBandwidthLimit('p', profile.rate_limit || '');
+        document.getElementById('modalProfile').classList.remove('hidden');
+    }
+
+    function tutupModalProfile() {
+        document.getElementById('modalProfile').classList.add('hidden');
+    }
+
+    async function simpanProfile() {
+        const button = document.getElementById('btnSaveProfile');
+        const form = new FormData();
+        form.append('service', document.getElementById('pService').value);
+        form.append('profile_id', document.getElementById('pProfileId').value);
+        form.append('name', document.getElementById('pName').value.trim());
+        form.append('rate_limit', document.getElementById('pRate').value);
+        button.disabled = true;
+        button.innerText = 'Menyimpan ke MikroTik...';
+        try {
+            const response = await fetch('api.php?action=save_profile', { method: 'POST', body: form });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal menyimpan profile.');
+            alert(result.message);
+            tutupModalProfile();
+            await loadAllProfiles();
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            button.disabled = false;
+            button.innerText = 'Simpan Profile ke MikroTik';
+            document.getElementById('pService').disabled = false;
+        }
+    }
+
+    async function hapusProfile(encodedId, service) {
+        const profileId = decodeURIComponent(encodedId);
+        const profile = (profilesCache[service] || []).find(item => item.id === profileId);
+        if (!profile || !confirm(`Hapus profile "${profile.name}" dari MikroTik?`)) return;
+        const form = new FormData();
+        form.append('service', service);
+        form.append('profile_id', profileId);
+        try {
+            const response = await fetch('api.php?action=delete_profile', { method: 'POST', body: form });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Gagal menghapus profile.');
+            alert(result.message);
+            await loadAllProfiles();
+        } catch (error) {
+            alert(error.message);
+        }
     }
 
     // -------------------------------------------------------------
@@ -1059,6 +1415,7 @@
                 await checkRouter();
                 await refreshData(false);
                 await loadSettings();
+                await loadAllProfiles();
                 startBackgroundSync();
             } else {
                 stopBackgroundSync();
@@ -1100,6 +1457,7 @@
                 await checkRouter();
                 await refreshData(false);
                 await loadSettings();
+                await loadAllProfiles();
                 startBackgroundSync();
             } else {
                 alert(j.message);
@@ -1115,7 +1473,7 @@
     async function logoutRouter() {
         if (!confirm('Tutup koneksi router ini?')) return;
         stopBackgroundSync();
-        await fetch('api.php?action=logout_router');
+        await fetch('api.php?action=logout_router', { method: 'POST' });
         document.getElementById('loginGatekeeper').classList.remove('hidden');
     }
 
@@ -1123,14 +1481,14 @@
     // 3. TAB CONTROLLER
     // -------------------------------------------------------------
     function switchTab(t) {
-        const tabs = ['dashboard', 'pelanggan', 'voucher', 'transaksi', 'portal', 'pengaturan'];
+        const tabs = ['dashboard', 'pelanggan', 'voucher', 'profiles', 'transaksi', 'portal', 'pengaturan'];
         tabs.forEach(tab => {
             const cap = tab.charAt(0).toUpperCase() + tab.slice(1);
             const el = document.getElementById('tab' + cap);
             if (el) el.classList.toggle('hidden', t !== tab);
         });
 
-        const deskBtn = { dashboard: 'tabBtnDashboard', pelanggan: 'tabBtnPelanggan', voucher: 'tabBtnVoucher', transaksi: 'tabBtnTx', portal: 'tabBtnPortal', pengaturan: 'tabBtnPengaturan' };
+        const deskBtn = { dashboard: 'tabBtnDashboard', pelanggan: 'tabBtnPelanggan', voucher: 'tabBtnVoucher', profiles: 'tabBtnProfiles', transaksi: 'tabBtnTx', portal: 'tabBtnPortal', pengaturan: 'tabBtnPengaturan' };
         for (const [k, id] of Object.entries(deskBtn)) {
             const el = document.getElementById(id);
             if (el) el.className = (t === k)
@@ -1138,7 +1496,7 @@
                 : 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition';
         }
 
-        const mobBtn = { dashboard: 'mNavDashboard', pelanggan: 'mNavPelanggan', voucher: 'mNavVoucher', transaksi: 'mNavTx', portal: 'mNavPortal', pengaturan: 'mNavSettings' };
+        const mobBtn = { dashboard: 'mNavDashboard', pelanggan: 'mNavPelanggan', voucher: 'mNavVoucher', profiles: 'mNavProfiles', transaksi: 'mNavTx', portal: 'mNavPortal', pengaturan: 'mNavSettings' };
         for (const [k, id] of Object.entries(mobBtn)) {
             const el = document.getElementById(id);
             if (el) el.className = (t === k)
@@ -1147,6 +1505,7 @@
         }
 
         if (t === 'voucher') loadVoucherBatches();
+        if (t === 'profiles') loadProfiles();
         if (t === 'pengaturan') loadSettings();
     }
 
@@ -1616,12 +1975,13 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         document.getElementById('mNama').value = p.nama || '';
         document.getElementById('mAlamat').value = p.alamat || '';
         document.getElementById('mWa').value = p.whatsapp || '';
-        document.getElementById('mRate').value = p.rate_limit || '2M/10M';
-        document.getElementById('mProfile').value = p.profile || 'default';
+        document.getElementById('mProfile').value = (p.status === 'Isolir' ? p.original_profile : p.profile) || 'default';
+        setBandwidthLimit('m', p.rate_limit || '2M/10M');
         document.getElementById('mRemoteIp').value = p.remote_ip || '';
         document.getElementById('mIp').value = p.ip_target || '';
         document.getElementById('mMac').value = p.mac_address || '';
         document.getElementById('mKomentarLama').value = p.raw_comment || (p.komentar_lama || '');
+        document.getElementById('mStatus').value = p.status || 'Aktif';
 
         const wrapRaw = document.getElementById('wrapRawComment');
         const txtRaw = document.getElementById('txtRawComment');
@@ -1631,7 +1991,7 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         } else {
             wrapRaw.classList.add('hidden');
         }
-        sesuaikanFormTipe();
+        sesuaikanFormTipe((p.status === 'Isolir' ? p.original_profile : p.profile) || 'default');
     }
 
     function lihatKomentarLama(u) {
@@ -1713,19 +2073,26 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         await refreshData(false);
     }
 
-    function sesuaikanFormTipe() {
+    function sesuaikanFormTipe(preferredProfile = '') {
         const tipe = document.getElementById('mTipe').value;
         const wPass = document.getElementById('wrapPass');
         const wProfile = document.getElementById('wrapProfile');
+        const wRate = document.getElementById('wrapMRate');
         const wRemoteIp = document.getElementById('wrapRemoteIp');
         const wIp = document.getElementById('wrapIp');
         const wMac = document.getElementById('wrapMac');
 
         wPass.classList.toggle('hidden', tipe === 'IP_ISOLIR' || tipe === 'IP_BINDING');
         wProfile.classList.toggle('hidden', tipe === 'IP_ISOLIR' || tipe === 'IP_BINDING');
+        wRate.classList.toggle('hidden', tipe !== 'IP_ISOLIR' && tipe !== 'IP_BINDING');
         wRemoteIp.classList.toggle('hidden', tipe !== 'PPPOE');
         wIp.classList.toggle('hidden', tipe !== 'IP_ISOLIR' && tipe !== 'IP_BINDING');
         wMac.classList.toggle('hidden', tipe !== 'IP_BINDING');
+        updateProfileDropdowns();
+        if (preferredProfile && Array.from(document.getElementById('mProfile').options).some(option => option.value === preferredProfile)) {
+            document.getElementById('mProfile').value = preferredProfile;
+        }
+        updateSelectedProfileRate();
     }
 
     function bukaModalUser() {
@@ -1739,6 +2106,8 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         document.getElementById('mPass').value = '123456';
         document.getElementById('mRate').value = '2M/10M';
         document.getElementById('mProfile').value = 'default';
+        document.getElementById('mStatus').value = 'Aktif';
+        setBandwidthLimit('m', '2M/10M');
         document.getElementById('mRemoteIp').value = '';
         document.getElementById('mIp').value = '';
         document.getElementById('mMac').value = '';
@@ -1748,6 +2117,7 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         document.getElementById('wrapRawComment').classList.add('hidden');
         sesuaikanFormTipe();
         document.getElementById('modalUser').classList.remove('hidden');
+        loadAllProfiles();
     }
 
     function editPelanggan(u) {
@@ -1764,7 +2134,7 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         document.getElementById('mUser').readOnly = true;
         document.getElementById('mPass').value = p.password || '123456';
         document.getElementById('mRate').value = p.rate_limit || '2M/10M';
-        document.getElementById('mProfile').value = p.profile || 'default';
+        document.getElementById('mStatus').value = p.status || 'Aktif';
         document.getElementById('mRemoteIp').value = p.remote_ip || '';
         document.getElementById('mIp').value = p.ip_target || '';
         document.getElementById('mMac').value = p.mac_address || '';
@@ -1773,7 +2143,8 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         document.getElementById('mHarga').value = p.harga || 150000;
         document.getElementById('mTempo').value = p.jatuh_tempo || '';
         document.getElementById('mKomentarLama').value = p.komentar_lama || (p.raw_comment || '');
-        sesuaikanFormTipe();
+        setBandwidthLimit('m', p.rate_limit || '2M/10M');
+        sesuaikanFormTipe((p.status === 'Isolir' ? p.original_profile : p.profile) || 'default');
     }
 
     function tutupModalUser() {
@@ -1795,6 +2166,7 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
         fd.append('password', document.getElementById('mPass').value);
         fd.append('rate_limit', document.getElementById('mRate').value);
         fd.append('profile', document.getElementById('mProfile').value);
+        fd.append('status', document.getElementById('mStatus').value);
         fd.append('remote_ip', document.getElementById('mRemoteIp').value);
         fd.append('ip_target', document.getElementById('mIp').value);
         fd.append('mac_address', document.getElementById('mMac').value);
@@ -1827,6 +2199,7 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
     // -------------------------------------------------------------
     function bukaModalVoucher() {
         document.getElementById('modalVoucher').classList.remove('hidden');
+        loadAllProfiles();
     }
     function tutupModalVoucher() {
         document.getElementById('modalVoucher').classList.add('hidden');
