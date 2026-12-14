@@ -805,7 +805,17 @@
               class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs">
               <option value="default">default</option>
             </select>
-            <p id="mProfileRate" class="text-[10px] text-slate-500 mt-1">Kecepatan mengikuti profile yang dipilih.</p>
+            <div class="mt-2 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-2.5">
+              <div class="flex items-start gap-2">
+                <i class="fa-solid fa-gauge-high text-indigo-300 mt-0.5"></i>
+                <p id="mProfileRate" class="text-[10px] leading-relaxed text-slate-300">Kecepatan mengikuti profile yang dipilih.</p>
+              </div>
+              <button type="button" onclick="kelolaBandwidthProfileAkun()"
+                class="mt-2 w-full rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-[10px] font-bold text-indigo-200 hover:bg-indigo-500/20 transition">
+                <i class="fa-solid fa-sliders mr-1"></i> Atur bandwidth profile
+              </button>
+              <p class="mt-1 text-[9px] text-slate-500">Perubahan profile berlaku untuk semua akun yang memakai profile ini.</p>
+            </div>
           </div>
           <div id="wrapMRate" class="hidden rounded-xl border border-slate-700 bg-slate-900/70 p-3 space-y-2">
             <div class="flex items-center justify-between">
@@ -1261,8 +1271,27 @@
         const profile = (profilesCache[service] || []).find(item => item.name === profileName);
         const summary = document.getElementById('mProfileRate');
         if (summary) summary.innerText = profile
-            ? `Bandwidth profile: ${profile.rate_limit || 'belum dibatasi'}`
+            ? `Profile ${profile.name}: ${profile.rate_limit || 'tanpa batas bandwidth'}.`
             : 'Pilih profile yang tersedia di MikroTik.';
+    }
+
+    function kelolaBandwidthProfileAkun() {
+        const service = document.getElementById('mTipe').value;
+        const profileName = document.getElementById('mProfile').value;
+        const profile = (profilesCache[service] || []).find(item => item.name === profileName);
+        if (!profile) {
+            alert('Daftar profile belum tersedia. Muat ulang profile dan coba lagi.');
+            return;
+        }
+        if (profile.name === 'default') {
+            bukaModalProfile();
+            document.getElementById('pService').value = service;
+            document.getElementById('profileModalTitle').innerText = 'Buat Profile untuk Pelanggan';
+            document.getElementById('pName').focus();
+            return;
+        }
+        if (!confirm(`Profile "${profile.name}" dapat dipakai beberapa akun. Perubahan bandwidth akan berlaku untuk semua akun yang memakai profile ini. Lanjutkan?`)) return;
+        editProfile(encodeURIComponent(profile.id), service);
     }
 
     function bukaModalProfile() {
@@ -1295,10 +1324,12 @@
 
     async function simpanProfile() {
         const button = document.getElementById('btnSaveProfile');
+        const service = document.getElementById('pService').value;
+        const profileName = document.getElementById('pName').value.trim();
         const form = new FormData();
-        form.append('service', document.getElementById('pService').value);
+        form.append('service', service);
         form.append('profile_id', document.getElementById('pProfileId').value);
-        form.append('name', document.getElementById('pName').value.trim());
+        form.append('name', profileName);
         form.append('rate_limit', document.getElementById('pRate').value);
         button.disabled = true;
         button.innerText = 'Menyimpan ke MikroTik...';
@@ -1309,6 +1340,14 @@
             alert(result.message);
             tutupModalProfile();
             await loadAllProfiles();
+            const userModal = document.getElementById('modalUser');
+            const profileSelect = document.getElementById('mProfile');
+            if (userModal && !userModal.classList.contains('hidden') &&
+                document.getElementById('mTipe').value === service &&
+                Array.from(profileSelect.options).some(option => option.value === profileName)) {
+                profileSelect.value = profileName;
+                updateSelectedProfileRate();
+            }
         } catch (error) {
             alert(error.message);
         } finally {
