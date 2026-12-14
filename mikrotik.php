@@ -272,6 +272,9 @@ class MikrotikAPI {
         if ($current !== null) {
             $results[] = $current;
         }
+        if (!in_array('!done', $raw, true) && $this->lastError === '') {
+            $this->lastError = 'Router tidak menyelesaikan perintah ' . $command . ' (timeout atau koneksi terputus).';
+        }
         return $results;
     }
 

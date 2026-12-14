@@ -1629,7 +1629,7 @@
         if (isRefreshing) return;
         isRefreshing = true;
         try {
-            const res = await fetch('api.php?action=dashboard_data');
+            const res = await fetch('api.php?action=dashboard_data', { cache: 'no-store' });
             const resJson = await res.json();
             if (!res.ok || resJson.status !== 'success') {
                 throw new Error(resJson.message || 'Gagal membaca data pelanggan dari router.');
@@ -2632,7 +2632,7 @@ _Salam hangat, Pengelola Jaringan RTRW-Net_`;
             btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Menyinkronkan...';
         }
         try {
-            const res = await fetch('api.php?action=dashboard_data&force=1');
+            const res = await fetch('api.php?action=dashboard_data&force=1', { cache: 'no-store' });
             const resJson = await res.json();
             if (resJson.status === 'success') {
                 globalData = resJson.data;
